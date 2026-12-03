@@ -32,9 +32,6 @@ function EncabezadoRegreso({ pantalla, id }: { pantalla: string; id?: unknown })
   );
 }
 
-// Navegador raiz de la app. Cada pantalla de Figma corresponde a una
-// ruta aquí. Sin tabs porque el recorrido es lineal (ver prototipo
-// de Figma: Login -> Inicio -> Solicitar visita -> ... -> QR).
 export default function RootLayout() {
   useNotificationNavigation();
 
@@ -61,5 +58,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   header: { backgroundColor: "#FFFFFF" },
   button: { alignSelf: "flex-start", justifyContent: "center", minHeight: 44, paddingHorizontal: 24 },
-  label: { color: "#171717", fontSize: 15, fontWeight: "600" },
+  label: { color: "#00796B", fontSize: 15, fontWeight: "600" },
 });

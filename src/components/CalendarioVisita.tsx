@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { obtenerFestivos } from "../services/festivosService";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { obtenerFestivosDetalle } from "../services/festivosService";
 import { claveFecha, esFinDeSemana, fechaCivil, sumarDias } from "../utils/fechasVisita";
 
 const nombreMes = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -22,14 +22,14 @@ function moverMes(mes: string, paso: number): string {
 export default function CalendarioVisita({ minima, seleccionada, onSelect, onCancel }: Props) {
   const primerMes = minima.slice(0, 7) + "-01";
   const [mes, setMes] = useState((seleccionada >= minima ? seleccionada : minima).slice(0, 7) + "-01");
-  const [datos, setDatos] = useState<{ anio: number; fechas: ReadonlySet<string> }>();
+  const [datos, setDatos] = useState<{ anio: number; detalle: ReadonlyMap<string, string> }>();
   const anio = fechaCivil(mes).getUTCFullYear();
-  const fechas = datos?.anio === anio ? datos.fechas : undefined;
+  const detalle = datos?.anio === anio ? datos.detalle : undefined;
 
   useEffect(() => {
     let activo = true;
-    void obtenerFestivos(anio).then(fechas => {
-      if (activo) setDatos({ anio, fechas });
+    void obtenerFestivosDetalle(anio).then(d => {
+      if (activo) setDatos({ anio, detalle: d });
     });
     return () => { activo = false; };
   }, [anio]);
@@ -52,34 +52,55 @@ export default function CalendarioVisita({ minima, seleccionada, onSelect, onCan
           <Text style={styles.control}>›</Text>
         </Pressable>
       </View>
-      <View style={styles.cuadricula} accessibilityState={{ busy: !fechas }}>
+      <View style={styles.cuadricula} accessibilityState={{ busy: !detalle }}>
         {DIAS.map(dia => <Text key={dia} style={styles.diaSemana}>{dia}</Text>)}
         {Array.from({ length: espacios }, (_, indice) => <View key={indice} style={styles.celda} />)}
         {Array.from({ length: cantidad }, (_, indice) => {
           const fecha = sumarDias(mes, indice);
-          const festivo = fechas?.has(fecha) ?? false;
-          const inhabil = fecha < minima || esFinDeSemana(fecha) || festivo;
-          const disabled = inhabil || !fechas;
-          const selected = !disabled && fecha === seleccionada;
+          const festivo = detalle?.has(fecha) ?? false;
+          const nombreFestivo = detalle?.get(fecha);
+          const noDisponible = fecha < minima || esFinDeSemana(fecha);
+          const disabled = noDisponible || !detalle;
+          const selected = !disabled && !festivo && fecha === seleccionada;
           return (
             <View key={fecha} style={styles.celda}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={festivo ? `${fecha}, día festivo` : fecha}
+                accessibilityLabel={festivo ? `${fecha}, día festivo: ${nombreFestivo}` : fecha}
+                accessibilityHint={festivo ? "Toca para más información" : undefined}
                 accessibilityState={{ disabled, selected }}
                 disabled={disabled}
-                onPress={() => { if (!disabled) onSelect(fecha); }}
-                style={[styles.dia, selected && styles.seleccion]}
+                onPress={() => {
+                  if (festivo) {
+                    Alert.alert("Día festivo", `${nombreFestivo}\n\nEste día no está disponible para agendar visitas.`);
+                  } else {
+                    onSelect(fecha);
+                  }
+                }}
+                style={[styles.dia, selected && styles.seleccion, festivo && styles.diaFestivo]}
               >
-                <Text style={[styles.numero, inhabil && styles.inactivo, selected && styles.seleccionTexto]}>
+                <Text style={[
+                  styles.numero,
+                  noDisponible && styles.inactivo,
+                  !detalle && styles.inactivo,
+                  festivo && styles.festivoTexto,
+                  selected && styles.seleccionTexto,
+                ]}>
                   {indice + 1}
                 </Text>
+                {festivo && <View style={styles.festivoPunto} />}
               </Pressable>
             </View>
           );
         })}
       </View>
-      {!fechas && <Text accessibilityLiveRegion="polite" style={styles.estado}>Consultando festivos…</Text>}
+      {!detalle && <Text accessibilityLiveRegion="polite" style={styles.estado}>Consultando festivos…</Text>}
+      {detalle && detalle.size > 0 && (
+        <View style={styles.leyenda}>
+          <View style={styles.festivoPuntoLeyenda} />
+          <Text style={styles.leyendaTexto}>Día festivo</Text>
+        </View>
+      )}
       <Pressable accessibilityRole="button" onPress={onCancel} style={styles.cancelar}>
         <Text style={styles.inactivo}>Cancelar</Text>
       </Pressable>
@@ -92,15 +113,21 @@ const styles = StyleSheet.create({
   encabezado: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   mes: { color: "#1A1A1A", fontWeight: "700", textTransform: "capitalize" },
   navegacion: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  control: { fontSize: 24, color: "#171717" },
+  control: { fontSize: 24, color: "#00796B" },
   cuadricula: { flexDirection: "row", flexWrap: "wrap" },
   celda: { width: "14.285%" },
   diaSemana: { width: "14.285%", textAlign: "center", fontSize: 12, color: "#555555", paddingVertical: 4 },
   dia: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 8 },
-  numero: { color: "#171717", fontSize: 15 },
+  numero: { color: "#1A1A1A", fontSize: 15 },
   inactivo: { color: "#999999" },
-  seleccion: { backgroundColor: "#171717" },
+  seleccion: { backgroundColor: "#00796B" },
   seleccionTexto: { color: "#FFFFFF" },
+  diaFestivo: { backgroundColor: "#FFEBEE" },
+  festivoTexto: { color: "#D32F2F" },
+  festivoPunto: { width: 5, height: 5, borderRadius: 3, backgroundColor: "#D32F2F", marginTop: 1 },
+  festivoPuntoLeyenda: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#D32F2F" },
+  leyenda: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 6, gap: 6 },
+  leyendaTexto: { color: "#D32F2F", fontSize: 12 },
   estado: { color: "#555555", fontSize: 12, padding: 8 },
   cancelar: { alignSelf: "flex-end", padding: 12 },
 });

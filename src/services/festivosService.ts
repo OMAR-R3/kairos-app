@@ -7,7 +7,8 @@ const TIMEOUT_MS = 2000;
 const TIPOS = ["Public", "Bank", "School", "Authorities", "Optional", "Observance"];
 const SIN_FESTIVOS: ReadonlySet<string> = new Set();
 
-type Cache = { guardadoEn: number; fechas: string[] };
+type FestivoResumen = { date: string; name: string };
+type Cache = { guardadoEn: number; fechas: string[]; nombres?: Record<string, string> };
 type Festivo = {
   date: string;
   name: string;
@@ -19,6 +20,7 @@ type Festivo = {
 
 const memoria = new Map<number, Cache>();
 const reintentarDesde = new Map<number, number>();
+const nombresMemoria = new Map<number, ReadonlyMap<string, string>>();
 const consultas = new Map<number, Promise<ReadonlySet<string>>>();
 
 function fechaDelAnio(fecha: unknown, anio: number): fecha is string {
@@ -48,14 +50,16 @@ async function leerCache(clave: string, anio: number): Promise<Cache | undefined
     const cache: Partial<Cache> | null = JSON.parse(raw);
     if (cache && typeof cache.guardadoEn === "number" && Number.isFinite(cache.guardadoEn)
       && Array.isArray(cache.fechas) && cache.fechas.every(fecha => fechaDelAnio(fecha, anio))) {
-      return { guardadoEn: cache.guardadoEn, fechas: cache.fechas };
+      const nombres = cache.nombres != null && typeof cache.nombres === "object" && !Array.isArray(cache.nombres)
+        ? cache.nombres as Record<string, string> : undefined;
+      return { guardadoEn: cache.guardadoEn, fechas: cache.fechas, nombres };
     }
   } catch {
     // Una caché ilegible se trata como ausente.
   }
 }
 
-async function consultar(anio: number): Promise<string[]> {
+async function consultar(anio: number): Promise<FestivoResumen[]> {
   const controller = new AbortController();
   let temporizador: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -71,7 +75,7 @@ async function consultar(anio: number): Promise<string[]> {
       return datos
         .filter(({ nationalHoliday, subdivisionCodes, holidayTypes }) =>
           nationalHoliday && !subdivisionCodes?.length && holidayTypes.includes("Public"))
-        .map(({ date }) => date);
+        .map(({ date, name }) => ({ date, name }));
     })();
     const timeout = new Promise<never>((_, reject) => {
       temporizador = setTimeout(() => {
@@ -85,26 +89,39 @@ async function consultar(anio: number): Promise<string[]> {
   }
 }
 
+function guardarNombres(anio: number, cache?: Cache) {
+  nombresMemoria.set(anio, new Map(Object.entries(cache?.nombres ?? {})));
+}
+
 async function cargar(anio: number): Promise<ReadonlySet<string>> {
   const clave = `kairos_festivos_mx_v1_${anio}`;
   const cache = memoria.get(anio) ?? await leerCache(clave, anio);
   if (cache) memoria.set(anio, cache);
   const ahora = Date.now();
   if (cache && ahora >= cache.guardadoEn && ahora - cache.guardadoEn < VIGENCIA_MS) {
+    guardarNombres(anio, cache);
     return new Set(cache.fechas);
   }
-  if (ahora < (reintentarDesde.get(anio) ?? 0)) return cache ? new Set(cache.fechas) : SIN_FESTIVOS;
+  if (ahora < (reintentarDesde.get(anio) ?? 0)) {
+    guardarNombres(anio, cache);
+    return cache ? new Set(cache.fechas) : SIN_FESTIVOS;
+  }
 
-  let fechas: string[];
+  let filtrados: FestivoResumen[];
   try {
-    fechas = await consultar(anio);
+    filtrados = await consultar(anio);
   } catch {
     reintentarDesde.set(anio, Date.now() + REINTENTO_MS);
+    guardarNombres(anio, cache);
     return cache ? new Set(cache.fechas) : SIN_FESTIVOS;
   }
 
   reintentarDesde.delete(anio);
-  const nuevaCache = { guardadoEn: Date.now(), fechas: [...new Set(fechas)] };
+  const fechas = [...new Set(filtrados.map(({ date }) => date))];
+  const nombres: Record<string, string> = {};
+  for (const { date, name } of filtrados) nombres[date] = name;
+  nombresMemoria.set(anio, new Map(Object.entries(nombres)));
+  const nuevaCache: Cache = { guardadoEn: Date.now(), fechas, nombres };
   memoria.set(anio, nuevaCache);
   try {
     await SecureStore.setItemAsync(clave, JSON.stringify(nuevaCache));
@@ -121,4 +138,9 @@ export function obtenerFestivos(anio: number): Promise<ReadonlySet<string>> {
   const consulta = cargar(anio).finally(() => consultas.delete(anio));
   consultas.set(anio, consulta);
   return consulta;
+}
+
+export async function obtenerFestivosDetalle(anio: number): Promise<ReadonlyMap<string, string>> {
+  await obtenerFestivos(anio);
+  return nombresMemoria.get(anio) ?? new Map();
 }

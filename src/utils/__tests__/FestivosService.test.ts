@@ -26,6 +26,7 @@ const formulario = (fecha: string) => ({
 
 type ModuloFestivos = typeof import("../../services/festivosService");
 let obtenerFestivos: ModuloFestivos["obtenerFestivos"];
+let obtenerFestivosDetalle: ModuloFestivos["obtenerFestivosDetalle"];
 
 beforeEach(() => {
   jest.resetModules();
@@ -34,7 +35,7 @@ beforeEach(() => {
   mockGuardar.mockClear();
   peticion.mockReset().mockResolvedValue(respuesta([registro()]));
   global.fetch = peticion;
-  ({ obtenerFestivos } = jest.requireActual<ModuloFestivos>("../../services/festivosService"));
+  ({ obtenerFestivos, obtenerFestivosDetalle } = jest.requireActual<ModuloFestivos>("../../services/festivosService"));
 });
 
 afterEach(() => {
@@ -63,7 +64,7 @@ it("persiste y recupera cachés independientes por año tras reiniciar el servic
   peticion.mockResolvedValueOnce(respuesta([registro("2026-12-25")]));
   expect(await obtenerFestivos(2026)).toEqual(new Set(["2026-12-25"]));
   expect(await obtenerFestivos(2027)).toEqual(new Set(["2027-01-01"]));
-  expect(mockDisco.get(clave)).toBe(JSON.stringify({ guardadoEn: +inicio, fechas: ["2027-01-01"] }));
+  expect(mockDisco.get(clave)).toBe(JSON.stringify({ guardadoEn: +inicio, fechas: ["2027-01-01"], nombres: { "2027-01-01": "Festivo de prueba" } }));
   let reiniciado!: ModuloFestivos;
   jest.isolateModules(() => {
     reiniciado = jest.requireActual<ModuloFestivos>("../../services/festivosService");
@@ -147,6 +148,17 @@ it("descarta una caché corrupta y usa los datos en memoria si falla la escritur
   expect(await obtenerFestivos(2027)).toEqual(new Set(["2027-01-01"]));
   expect(await obtenerFestivos(2027)).toEqual(new Set(["2027-01-01"]));
   expect(peticion).toHaveBeenCalledTimes(1);
+});
+
+it("obtenerFestivosDetalle devuelve nombres de festivos", async () => {
+  const detalle = await obtenerFestivosDetalle(2027);
+  expect(detalle).toEqual(new Map([["2027-01-01", "Festivo de prueba"]]));
+});
+
+it("obtenerFestivosDetalle devuelve mapa vacío si la API falla sin caché", async () => {
+  peticion.mockRejectedValue(new Error("Sin conexión"));
+  const detalle = await obtenerFestivosDetalle(2027);
+  expect(detalle.size).toBe(0);
 });
 
 it("cruza de año conforme a la medianoche de Ciudad de México", () => {
