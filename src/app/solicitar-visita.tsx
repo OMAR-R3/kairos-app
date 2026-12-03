@@ -150,16 +150,6 @@ export default function SolicitarVisitaScreen() {
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
 
-        <View style={styles.headerRow}>
-          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>←</Text>
-          </Pressable>
-          <View style={styles.headerSpacer} />
-          <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>✕</Text>
-          </Pressable>
-        </View>
-
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.formWrapper}

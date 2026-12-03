@@ -146,16 +146,6 @@ export default function MisVisitasScreen() {
       <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
       <View style={styles.divider} />
 
-      <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-          <Text style={styles.headerBtnText}>←</Text>
-        </Pressable>
-        <View style={styles.headerSpacer} />
-        <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
-          <Text style={styles.headerBtnText}>✕</Text>
-        </Pressable>
-      </View>
-
       <Text style={styles.title}>Mis visitas</Text>
       <Text style={styles.subtitle}>Historial y estado de tus solicitudes</Text>
 

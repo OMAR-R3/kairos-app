@@ -22,13 +22,6 @@ export default function ConfirmacionScreen() {
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
 
-        <View style={styles.headerRow}>
-          <View style={styles.headerSpacer} />
-          <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>✕</Text>
-          </Pressable>
-        </View>
-
         <View style={styles.container}>
           <Text style={styles.title}>Solicitud enviada</Text>
           <Text style={styles.label}>Folio</Text>

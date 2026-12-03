@@ -157,16 +157,6 @@ export default function CodigoQrScreen() {
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
 
-        <View style={styles.headerRow}>
-          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>←</Text>
-          </Pressable>
-          <View style={styles.headerSpacer} />
-          <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>✕</Text>
-          </Pressable>
-        </View>
-
         <View style={styles.content}>
           <Text style={styles.title}>Tu codigo de acceso</Text>
 
@@ -179,6 +169,14 @@ export default function CodigoQrScreen() {
               <Text style={styles.subtitle}>Última comprobación: {new Date(comprobacionGuardada).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} (hora de la Ciudad de México). Puede haber sido utilizado desde entonces.</Text>
             </>}
             <Text style={styles.subtitle}>{config.mensaje}</Text>
+
+            <View style={styles.badgeContainer}>
+              <View style={[styles.badge, { backgroundColor: config.bg }]}>
+                <Text style={[styles.badgeText, { color: config.text }]}>
+                  {comprobacionGuardada !== null && estado === "valido" ? "No verificado" : `${config.icono} ${config.label}`}
+                </Text>
+              </View>
+            </View>
 
             <View
               style={[
@@ -198,16 +196,13 @@ export default function CodigoQrScreen() {
             </View>
 
             <Text style={styles.folio}>Folio {datos.folio}</Text>
+
+            <Text style={styles.subtitle}>Vigencia: {new Date(datos.vigente_desde).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} – {new Date(datos.vigente_hasta).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} (hora de Ciudad de México)</Text>
           </>}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Volver"
-            style={styles.volverButton}
-            onPress={() => router.back()}
-          >
-            <Text style={styles.volverButtonText}>Volver</Text>
-          </Pressable>
+          {vigenteId && <Pressable accessibilityRole="button" accessibilityLabel={error ? "Reintentar" : "Actualizar estado"} disabled={cargando || bloqueado} style={[styles.volverButton, (cargando || bloqueado) && styles.disabled]} onPress={() => void cargar()}>
+            <Text style={styles.volverButtonText}>{error ? "Reintentar" : "Actualizar estado"}</Text>
+          </Pressable>}
 
           {bloqueado && !cargando && <Text style={styles.subtitle}>Podrás actualizar nuevamente en unos segundos.</Text>}
         </View>
@@ -312,12 +307,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
+  badgeContainer: {
+    alignItems: "center",
+    marginTop: 12,
+  },
+  badge: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  badgeText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
   folio: {
     fontSize: 14,
     color: "#666666",
     marginTop: 12,
     textAlign: "center",
   },
+  disabled: { opacity: 0.6 },
   volverButton: {
     backgroundColor: "#00796B",
     paddingVertical: 14,

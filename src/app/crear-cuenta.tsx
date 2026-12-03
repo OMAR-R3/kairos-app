@@ -69,13 +69,6 @@ export default function CrearCuentaScreen() {
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
 
-        <View style={styles.headerRow}>
-          <View style={styles.headerSpacer} />
-          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
-            <Text style={styles.headerBtnText}>✕</Text>
-          </Pressable>
-        </View>
-
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.formWrapper}

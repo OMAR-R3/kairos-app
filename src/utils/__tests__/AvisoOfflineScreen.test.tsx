@@ -1,7 +1,17 @@
 import { act, create, ReactTestRenderer } from "react-test-renderer";
+import { Text } from "react-native";
 import MisVisitasScreen from "../../app/mis-visitas";
 import { VisitasService } from "../../services/VisitasService";
 import type { Visita } from "../../services/VisitasService";
+
+function getAllText(renderer: ReactTestRenderer): string {
+  return renderer.root.findAllByType(Text).map(t => {
+    const c = t.props.children;
+    if (typeof c === "string") return c;
+    if (Array.isArray(c)) return c.filter((x: unknown) => typeof x === "string").join("");
+    return "";
+  }).join(" ");
+}
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
@@ -24,7 +34,7 @@ it("muestra el aviso offline cuando los datos vienen de la caché", async () => 
   let pantalla!: ReactTestRenderer;
   await act(async () => { pantalla = create(<MisVisitasScreen />); });
 
-  const renderizado = JSON.stringify(pantalla.toJSON());
+  const renderizado = getAllText(pantalla);
   expect(renderizado).toContain("Sin conexión");
   expect(renderizado).toContain("mostrando la última actualización");
   expect(renderizado).toContain("Reunión");
@@ -40,7 +50,7 @@ it("no muestra el aviso offline cuando los datos vienen del servidor", async () 
   let pantalla!: ReactTestRenderer;
   await act(async () => { pantalla = create(<MisVisitasScreen />); });
 
-  const renderizado = JSON.stringify(pantalla.toJSON());
+  const renderizado = getAllText(pantalla);
   expect(renderizado).not.toContain("Sin conexión");
   expect(renderizado).toContain("Reunión");
 
@@ -56,7 +66,7 @@ it("sin conexión y sin lista guardada muestra el error amigable, no el aviso", 
   let pantalla!: ReactTestRenderer;
   await act(async () => { pantalla = create(<MisVisitasScreen />); });
 
-  const renderizado = JSON.stringify(pantalla.toJSON());
+  const renderizado = getAllText(pantalla);
   expect(renderizado).toContain("No se pudo conectar");
   expect(renderizado).not.toContain("mostrando la última actualización");
   expect(renderizado).toContain("Reintentar");
