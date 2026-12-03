@@ -160,7 +160,7 @@ function identidadHistorial(token: string | null): { titular: string; venceEn: n
 async function peticionAutenticada(
   ruta: string,
   opciones: {
-    method?: "GET" | "POST" | "DELETE";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
     conservarSesion?: boolean;
     signal?: AbortSignal;
@@ -516,6 +516,39 @@ export const VisitasService = {
       );
     }
     return body.data;
+  },
+
+  async cancelarVisita(id: string): Promise<{ id: number; estado: "cancelada" }> {
+    if (!esIdVisitaValido(id))
+      throw new Error("El identificador de la visita no es válido.");
+
+    const res = await peticionAutenticada(
+      `/api/visits/me/${encodeURIComponent(id)}/cancel`,
+      { method: "PATCH" },
+    );
+
+    const body = await res.json().catch(() => null);
+    if (res.status === 404) throw new VisitaNoEncontradaError();
+    if (res.status === 429)
+      throw new Error("Demasiados intentos. Inténtalo más tarde.");
+    if (!res.ok) {
+      throw new Error(
+        typeof body?.error === "string"
+          ? body.error
+          : "No se pudo cancelar la visita. Inténtalo de nuevo.",
+      );
+    }
+
+    const data = body?.data;
+    if (
+      body?.success !== true ||
+      !data ||
+      data.id !== Number(id) ||
+      data.estado !== "cancelada"
+    ) {
+      throw new Error("No se pudo confirmar la cancelación. Revisa Mis visitas.");
+    }
+    return { id: data.id, estado: "cancelada" };
   },
 
   async logout(): Promise<void> {
