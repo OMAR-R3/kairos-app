@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -12,10 +13,11 @@ import {
   View,
 } from "react-native";
 import Campo from "../components/Campo";
-import NavButton from "../components/NavButton";
-import Screen from "../components/Screen";
+import FooterInstitucional from "../components/FooterInstitucional";
 import { Departamento, VisitasService } from "../services/VisitasService";
 import { VisitaErrors, VisitaForm, validateVisitaForm } from "../utils/validators";
+
+const bannerImg = require("../assets/images/banner.jpg");
 
 let DateTimePicker: React.ComponentType<any> | null = null;
 try {
@@ -77,7 +79,6 @@ export default function SolicitarVisitaScreen() {
     if (errors[campo]) setErrors((prev) => ({ ...prev, [campo]: undefined }));
   };
 
-  // --- Date picker ---
   const handleDateChange = (_event: unknown, selectedDate?: Date) => {
     if (Platform.OS === "android") setShowDatePicker(false);
     if (selectedDate) {
@@ -91,7 +92,6 @@ export default function SolicitarVisitaScreen() {
     setShowDatePicker(false);
   };
 
-  // --- Time picker ---
   const handleTimeChange = (_event: unknown, selectedTime?: Date) => {
     if (Platform.OS === "android") setShowTimePicker(false);
     if (selectedTime) {
@@ -145,142 +145,159 @@ export default function SolicitarVisitaScreen() {
   tomorrow.setDate(tomorrow.getDate() + 1);
 
   return (
-    <Screen title="Nueva visita" subtitle="Completa los datos de tu visita">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
-      >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-          <Text style={styles.seccion}>Detalles de la visita</Text>
+    <View style={styles.root}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
+        <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
+        <View style={styles.divider} />
 
-          <CampoSelector
-            label="Departamento"
-            value={form.departamento}
-            onChange={setCampo("departamento")}
-            options={deptOptions}
-            error={errorDepartamentos ?? (estadoDepartamentos ? undefined : errors.departamento)}
-            estado={estadoDepartamentos}
-          />
+        <View style={styles.headerRow}>
+          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
+            <Text style={styles.headerBtnText}>←</Text>
+          </Pressable>
+          <View style={styles.headerSpacer} />
+          <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
+            <Text style={styles.headerBtnText}>✕</Text>
+          </Pressable>
+        </View>
 
-          {/* Fecha con calendario */}
-          <View style={pickerFieldStyles.campo}>
-            <Text style={pickerFieldStyles.label}>Fecha de la visita (lunes a viernes)</Text>
-            <Pressable
-              onPress={() => setShowDatePicker(true)}
-              style={[
-                pickerFieldStyles.input,
-                errors.fecha ? pickerFieldStyles.inputError : null,
-              ]}
-            >
-              <Text style={form.fecha ? pickerFieldStyles.text : pickerFieldStyles.placeholder}>
-                {form.fecha ? formatDateDisplay(form.fecha) : "dd/mm/aaaa"}
-              </Text>
-            </Pressable>
-            {errors.fecha ? <Text style={pickerFieldStyles.error}>{errors.fecha}</Text> : null}
-          </View>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.formWrapper}
+        >
+          <View style={styles.formContainer}>
+            <Text style={styles.title}>Nueva visita</Text>
+            <Text style={styles.subtitle}>Completa los datos de tu visita</Text>
 
-          {showDatePicker && DateTimePicker && (
-            Platform.OS === "ios" ? (
-              <View style={nativePickerStyles.iosContainer}>
+            <Text style={styles.seccion}>Detalles de la visita</Text>
+
+            <CampoSelector
+              label="Departamento a visitar"
+              value={form.departamento}
+              onChange={setCampo("departamento")}
+              options={deptOptions}
+              error={errorDepartamentos ?? (estadoDepartamentos ? undefined : errors.departamento)}
+              estado={estadoDepartamentos}
+            />
+
+            <View style={pickerFieldStyles.campo}>
+              <Text style={pickerFieldStyles.label}>Fecha de cita (Lunes a viernes)</Text>
+              <Pressable
+                onPress={() => setShowDatePicker(true)}
+                style={[
+                  pickerFieldStyles.input,
+                  errors.fecha ? pickerFieldStyles.inputError : null,
+                ]}
+              >
+                <Text style={form.fecha ? pickerFieldStyles.text : pickerFieldStyles.placeholder}>
+                  {form.fecha ? formatDateDisplay(form.fecha) : "dd/mm/aaaa"}
+                </Text>
+              </Pressable>
+              {errors.fecha ? <Text style={pickerFieldStyles.error}>{errors.fecha}</Text> : null}
+            </View>
+
+            {showDatePicker && DateTimePicker && (
+              Platform.OS === "ios" ? (
+                <View style={nativePickerStyles.iosContainer}>
+                  <DateTimePicker
+                    value={tempDate}
+                    mode="date"
+                    display="spinner"
+                    onChange={(_e: unknown, d?: Date) => { if (d) setTempDate(d); }}
+                    minimumDate={tomorrow}
+                  />
+                  <View style={nativePickerStyles.iosButtons}>
+                    <Pressable onPress={() => setShowDatePicker(false)}>
+                      <Text style={nativePickerStyles.cancelText}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable onPress={confirmDateIOS}>
+                      <Text style={nativePickerStyles.confirmText}>Aceptar</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : (
                 <DateTimePicker
                   value={tempDate}
                   mode="date"
-                  display="spinner"
-                  onChange={(_e: unknown, d?: Date) => { if (d) setTempDate(d); }}
+                  display="default"
+                  onChange={handleDateChange}
                   minimumDate={tomorrow}
                 />
-                <View style={nativePickerStyles.iosButtons}>
-                  <Pressable onPress={() => setShowDatePicker(false)}>
-                    <Text style={nativePickerStyles.cancelText}>Cancelar</Text>
-                  </Pressable>
-                  <Pressable onPress={confirmDateIOS}>
-                    <Text style={nativePickerStyles.confirmText}>Aceptar</Text>
-                  </Pressable>
+              )
+            )}
+
+            <View style={pickerFieldStyles.campo}>
+              <Text style={pickerFieldStyles.label}>Hora de llegada</Text>
+              <Pressable
+                onPress={() => setShowTimePicker(true)}
+                style={[
+                  pickerFieldStyles.input,
+                  errors.horaLlegada ? pickerFieldStyles.inputError : null,
+                ]}
+              >
+                <Text style={form.horaLlegada ? pickerFieldStyles.text : pickerFieldStyles.placeholder}>
+                  {form.horaLlegada || "hh:mm"}
+                </Text>
+              </Pressable>
+              {errors.horaLlegada ? <Text style={pickerFieldStyles.error}>{errors.horaLlegada}</Text> : null}
+            </View>
+
+            {showTimePicker && DateTimePicker && (
+              Platform.OS === "ios" ? (
+                <View style={nativePickerStyles.iosContainer}>
+                  <DateTimePicker
+                    value={tempTime}
+                    mode="time"
+                    display="spinner"
+                    is24Hour
+                    onChange={(_e: unknown, t?: Date) => { if (t) setTempTime(t); }}
+                  />
+                  <View style={nativePickerStyles.iosButtons}>
+                    <Pressable onPress={() => setShowTimePicker(false)}>
+                      <Text style={nativePickerStyles.cancelText}>Cancelar</Text>
+                    </Pressable>
+                    <Pressable onPress={confirmTimeIOS}>
+                      <Text style={nativePickerStyles.confirmText}>Aceptar</Text>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            ) : (
-              <DateTimePicker
-                value={tempDate}
-                mode="date"
-                display="default"
-                onChange={handleDateChange}
-                minimumDate={tomorrow}
-              />
-            )
-          )}
-
-          {/* Hora con reloj */}
-          <View style={pickerFieldStyles.campo}>
-            <Text style={pickerFieldStyles.label}>Hora de llegada</Text>
-            <Pressable
-              onPress={() => setShowTimePicker(true)}
-              style={[
-                pickerFieldStyles.input,
-                errors.horaLlegada ? pickerFieldStyles.inputError : null,
-              ]}
-            >
-              <Text style={form.horaLlegada ? pickerFieldStyles.text : pickerFieldStyles.placeholder}>
-                {form.horaLlegada || "hh:mm"}
-              </Text>
-            </Pressable>
-            {errors.horaLlegada ? <Text style={pickerFieldStyles.error}>{errors.horaLlegada}</Text> : null}
-          </View>
-
-          {showTimePicker && DateTimePicker && (
-            Platform.OS === "ios" ? (
-              <View style={nativePickerStyles.iosContainer}>
+              ) : (
                 <DateTimePicker
                   value={tempTime}
                   mode="time"
-                  display="spinner"
+                  display="default"
                   is24Hour
-                  onChange={(_e: unknown, t?: Date) => { if (t) setTempTime(t); }}
+                  onChange={handleTimeChange}
                 />
-                <View style={nativePickerStyles.iosButtons}>
-                  <Pressable onPress={() => setShowTimePicker(false)}>
-                    <Text style={nativePickerStyles.cancelText}>Cancelar</Text>
-                  </Pressable>
-                  <Pressable onPress={confirmTimeIOS}>
-                    <Text style={nativePickerStyles.confirmText}>Aceptar</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : (
-              <DateTimePicker
-                value={tempTime}
-                mode="time"
-                display="default"
-                is24Hour
-                onChange={handleTimeChange}
-              />
-            )
-          )}
-
-          <Campo
-            label="Motivo de la visita"
-            value={form.motivo}
-            onChangeText={setCampo("motivo")}
-            placeholder="Escribe el motivo"
-            error={errors.motivo}
-            multiline
-          />
-
-          <Pressable
-            onPress={handleSubmit}
-            disabled={loading}
-            style={[styles.button, loading && styles.buttonDisabled]}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>Enviar solicitud de visita</Text>
+              )
             )}
-          </Pressable>
 
-          <NavButton label="Cancelar" href="/inicio" dark={false} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+            <Campo
+              label="Motivo de la visita"
+              value={form.motivo}
+              onChangeText={setCampo("motivo")}
+              placeholder="Escribe el motivo"
+              error={errors.motivo}
+              multiline
+            />
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={loading}
+              style={[styles.button, loading && styles.buttonDisabled]}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Enviar solicitud de visita</Text>
+              )}
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+
+        <View style={styles.footerSpacer} />
+        <FooterInstitucional />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -306,7 +323,7 @@ function CampoSelector({ label, value, onChange, options, error, estado }: Selec
         style={[selectorStyles.input, error ? selectorStyles.inputError : null]}
       >
         <Text style={value ? selectorStyles.text : selectorStyles.placeholder}>
-          {estado ?? selected?.label ?? "Selecciona un departamento"}
+          {estado ?? selected?.label ?? "Seleccionar...."}
         </Text>
       </Pressable>
       {open && (
@@ -331,11 +348,80 @@ function CampoSelector({ label, value, onChange, options, error, estado }: Selec
 }
 
 const styles = StyleSheet.create({
-  scroll: { gap: 12, paddingBottom: 32 },
-  seccion: { fontSize: 16, fontWeight: "700", color: "#1A1A1A", marginTop: 8 },
-  button: { paddingVertical: 14, borderRadius: 24, alignItems: "center", backgroundColor: "#171717", marginTop: 8 },
+  root: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerBtnText: {
+    fontSize: 22,
+    color: "#1A1A1A",
+  },
+  headerSpacer: { flex: 1 },
+  formWrapper: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  formContainer: {
+    gap: 14,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#00796B",
+    textAlign: "center",
+  },
+  subtitle: {
+    fontSize: 13,
+    color: "#666666",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  seccion: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#00796B",
+    marginTop: 4,
+  },
+  button: {
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    backgroundColor: "#00796B",
+    marginTop: 8,
+  },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
+  footerSpacer: {
+    flex: 1,
+    minHeight: 40,
+  },
 });
 
 const pickerFieldStyles = StyleSheet.create({
@@ -380,5 +466,5 @@ const nativePickerStyles = StyleSheet.create({
     paddingHorizontal: 16, paddingBottom: 8,
   },
   cancelText: { fontSize: 15, color: "#999" },
-  confirmText: { fontSize: 15, fontWeight: "700", color: "#171717" },
+  confirmText: { fontSize: 15, fontWeight: "700", color: "#00796B" },
 });

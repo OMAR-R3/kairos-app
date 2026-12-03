@@ -1,8 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, AppState, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
+import FooterInstitucional from "../components/FooterInstitucional";
 import { CodigoQR, ErrorConexion, esIdVisitaValido, SesionExpiradaError, VisitasService } from "../services/VisitasService";
+
+const bannerImg = require("../assets/images/banner.jpg");
 
 export type EstadoQR = "valido" | "expirado" | "usado" | "anticipado";
 
@@ -21,7 +24,7 @@ const ESTADO_QR_CONFIG: Record<EstadoQR, EstadoConfig> = {
     bg: "#D1FAE5",
     text: "#065F46",
     label: "Válido",
-    mensaje: "Muestra este código en la caseta de vigilancia.",
+    mensaje: "Muestra este codigo en la caseta de vigilancia",
     icono: "✓",
     overlay: "",
   },
@@ -123,7 +126,6 @@ export default function CodigoQrScreen() {
   useEffect(() => {
     if (!bloqueado) return;
     const timer = setTimeout(() => { setBloqueado(false); if (enfocado.current && pendiente.current) void cargar(); }, Math.max(0, ultimaConsulta.current + 30000 - Date.now()));
-    // No sondeo: solo se reconsulta si se perdió el QR al volver del segundo plano.
     return () => clearTimeout(timer);
   }, [bloqueado, cargando, cargar]);
 
@@ -145,79 +147,127 @@ export default function CodigoQrScreen() {
   }
   const config = ESTADO_QR_CONFIG[estado];
   const qrDeshabilitado = estado !== "valido";
+
   return (
-    <View style={styles.container}>
+    <View style={styles.root}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Tu código de acceso</Text>
-        {cargando && <ActivityIndicator style={styles.loading} size="large" color="#171717" />}
-        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-        {datos && !cargando && !error && <>
-        {comprobacionGuardada !== null && <>
-          <Text accessibilityRole="alert" style={styles.subtitle}>Sin conexión · QR no verificado</Text>
-          <Text style={styles.subtitle}>Última comprobación: {new Date(comprobacionGuardada).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} (hora de la Ciudad de México). Puede haber sido utilizado desde entonces.</Text>
-        </>}
-        <Text style={styles.subtitle}>{config.mensaje}</Text>
+        <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
+        <View style={styles.divider} />
 
-        <View style={styles.badgeContainer}>
-          <View style={[styles.badge, { backgroundColor: config.bg }]}>
-            <Text style={[styles.badgeText, { color: config.text }]}>
-              {comprobacionGuardada !== null && estado === "valido" ? "No verificado" : `${config.icono} ${config.label}`}
-            </Text>
-          </View>
+        <View style={styles.headerRow}>
+          <Pressable onPress={() => router.back()} style={styles.headerBtn}>
+            <Text style={styles.headerBtnText}>←</Text>
+          </Pressable>
+          <View style={styles.headerSpacer} />
+          <Pressable onPress={() => router.replace("/inicio")} style={styles.headerBtn}>
+            <Text style={styles.headerBtnText}>✕</Text>
+          </Pressable>
         </View>
 
-        <View
-          style={[
-            styles.qrWrapper,
-            qrDeshabilitado && styles.qrDeshabilitado,
-          ]}
-        >
-          {!qrDeshabilitado && datos.qr && <QRCode value={datos.qr} size={200} backgroundColor="#FFFFFF" quietZone={8} />}
-          {qrDeshabilitado && (
-            <View style={styles.qrOverlay}>
-              <Text style={styles.qrOverlayIcon}>
-                {estado === "expirado" ? "✕" : "✓"}
-              </Text>
-              <Text style={styles.qrOverlayText}>{config.overlay}</Text>
+        <View style={styles.content}>
+          <Text style={styles.title}>Tu codigo de acceso</Text>
+
+          {cargando && <ActivityIndicator style={styles.loading} size="large" color="#00796B" />}
+          {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+
+          {datos && !cargando && !error && <>
+            {comprobacionGuardada !== null && <>
+              <Text accessibilityRole="alert" style={styles.subtitle}>Sin conexión · QR no verificado</Text>
+              <Text style={styles.subtitle}>Última comprobación: {new Date(comprobacionGuardada).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} (hora de la Ciudad de México). Puede haber sido utilizado desde entonces.</Text>
+            </>}
+            <Text style={styles.subtitle}>{config.mensaje}</Text>
+
+            <View
+              style={[
+                styles.qrWrapper,
+                qrDeshabilitado && styles.qrDeshabilitado,
+              ]}
+            >
+              {!qrDeshabilitado && datos.qr && <QRCode value={datos.qr} size={200} backgroundColor="#FFFFFF" quietZone={8} />}
+              {qrDeshabilitado && (
+                <View style={styles.qrOverlay}>
+                  <Text style={styles.qrOverlayIcon}>
+                    {estado === "expirado" ? "✕" : "✓"}
+                  </Text>
+                  <Text style={styles.qrOverlayText}>{config.overlay}</Text>
+                </View>
+              )}
             </View>
-          )}
+
+            <Text style={styles.folio}>Folio {datos.folio}</Text>
+          </>}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Volver"
+            style={styles.volverButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.volverButtonText}>Volver</Text>
+          </Pressable>
+
+          {bloqueado && !cargando && <Text style={styles.subtitle}>Podrás actualizar nuevamente en unos segundos.</Text>}
         </View>
 
-        <Text style={styles.folio}>Folio {datos.folio}</Text>
-
-        <Text style={styles.subtitle}>Vigencia: {new Date(datos.vigente_desde).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} – {new Date(datos.vigente_hasta).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })} (hora de la Ciudad de México)</Text>
-        </>}
-        {vigenteId && <Pressable accessibilityRole="button" accessibilityLabel={error ? "Reintentar" : "Actualizar estado"} disabled={cargando || bloqueado} style={[styles.volverButton, (cargando || bloqueado) && styles.disabled]} onPress={() => void cargar()}>
-          <Text style={styles.volverButtonText}>{error ? "Reintentar" : "Actualizar estado"}</Text>
-        </Pressable>}
-        {bloqueado && !cargando && <Text style={styles.subtitle}>Podrás actualizar nuevamente en unos segundos.</Text>}
+        <View style={styles.footerSpacer} />
+        <FooterInstitucional />
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { marginVertical: 48 },
-  error: { color: "#991B1B", textAlign: "center", marginVertical: 24 },
-  disabled: { opacity: 0.5 },
-  container: {
+  root: {
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
-  scroll: {
-    paddingTop: 80,
-    paddingHorizontal: 24,
-    paddingBottom: 32,
+  scrollContent: {
+    flexGrow: 1,
+  },
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
     alignItems: "center",
   },
-  title: {
+  headerBtnText: {
     fontSize: 22,
+    color: "#1A1A1A",
+  },
+  headerSpacer: { flex: 1 },
+  content: {
+    paddingHorizontal: 24,
+    alignItems: "center",
+  },
+  loading: { marginVertical: 48 },
+  error: { color: "#991B1B", textAlign: "center", marginVertical: 24 },
+  title: {
+    fontSize: 24,
     fontWeight: "700",
-    color: "#171717",
+    color: "#00796B",
     textAlign: "center",
+    marginTop: 16,
   },
   subtitle: {
     fontSize: 13,
@@ -226,18 +276,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 16,
   },
-  badgeContainer: {
-    marginTop: 16,
-  },
-  badge: {
-    paddingHorizontal: 20,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  badgeText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
   qrWrapper: {
     width: 232,
     height: 232,
@@ -245,7 +283,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E5E7EB",
-    marginTop: 24,
+    marginTop: 20,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
@@ -281,16 +319,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   volverButton: {
-    backgroundColor: "#171717",
-    paddingVertical: 16,
-    borderRadius: 12,
+    backgroundColor: "#00796B",
+    paddingVertical: 14,
+    borderRadius: 24,
     alignItems: "center",
-    marginTop: 32,
+    marginTop: 28,
     alignSelf: "stretch",
   },
   volverButtonText: {
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 16,
+  },
+  footerSpacer: {
+    flex: 1,
+    minHeight: 40,
   },
 });
