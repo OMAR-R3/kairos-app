@@ -12,9 +12,12 @@ import {
   Text,
   View,
 } from "react-native";
+import CalendarioVisita from "../components/CalendarioVisita";
 import Campo from "../components/Campo";
 import FooterInstitucional from "../components/FooterInstitucional";
+import { obtenerFestivos } from "../services/festivosService";
 import { Departamento, VisitasService } from "../services/VisitasService";
+import { fechaMexico, sumarDias } from "../utils/fechasVisita";
 import { VisitaErrors, VisitaForm, validateVisitaForm } from "../utils/validators";
 
 const bannerImg = require("../assets/images/banner.jpg");
@@ -32,13 +35,6 @@ const FORM_INICIAL: VisitaForm = {
   horaLlegada: "",
   motivo: "",
 };
-
-function formatDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 function formatDateDisplay(dateStr: string): string {
   if (!dateStr) return "";
@@ -61,7 +57,6 @@ export default function SolicitarVisitaScreen() {
   const [errorDepartamentos, setErrorDepartamentos] = useState<string | null>(null);
 
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [tempDate, setTempDate] = useState(new Date());
 
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [tempTime, setTempTime] = useState(new Date());
@@ -77,19 +72,6 @@ export default function SolicitarVisitaScreen() {
   const setCampo = (campo: keyof VisitaForm) => (texto: string) => {
     setForm((prev) => ({ ...prev, [campo]: texto }));
     if (errors[campo]) setErrors((prev) => ({ ...prev, [campo]: undefined }));
-  };
-
-  const handleDateChange = (_event: unknown, selectedDate?: Date) => {
-    if (Platform.OS === "android") setShowDatePicker(false);
-    if (selectedDate) {
-      setTempDate(selectedDate);
-      if (Platform.OS === "android") setCampo("fecha")(formatDate(selectedDate));
-    }
-  };
-
-  const confirmDateIOS = () => {
-    setCampo("fecha")(formatDate(tempDate));
-    setShowDatePicker(false);
   };
 
   const handleTimeChange = (_event: unknown, selectedTime?: Date) => {
@@ -112,6 +94,13 @@ export default function SolicitarVisitaScreen() {
 
     setLoading(true);
     try {
+      const festivos = await obtenerFestivos(Number(form.fecha.slice(0, 4)));
+      const validacion = validateVisitaForm(form, festivos);
+      if (!validacion.valid) {
+        setErrors(validacion.errors);
+        return;
+      }
+
       const deptoId = Number(form.departamento);
       const { folio } = await VisitasService.agendarVisita({
         depto_id: deptoId,
@@ -141,8 +130,7 @@ export default function SolicitarVisitaScreen() {
       ? "Cargando departamentos…"
       : departamentos.length === 0 ? "No hay departamentos disponibles." : undefined;
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const manana = sumarDias(fechaMexico(), 1);
 
   return (
     <View style={styles.root}>
@@ -185,34 +173,16 @@ export default function SolicitarVisitaScreen() {
               {errors.fecha ? <Text style={pickerFieldStyles.error}>{errors.fecha}</Text> : null}
             </View>
 
-            {showDatePicker && DateTimePicker && (
-              Platform.OS === "ios" ? (
-                <View style={nativePickerStyles.iosContainer}>
-                  <DateTimePicker
-                    value={tempDate}
-                    mode="date"
-                    display="spinner"
-                    onChange={(_e: unknown, d?: Date) => { if (d) setTempDate(d); }}
-                    minimumDate={tomorrow}
-                  />
-                  <View style={nativePickerStyles.iosButtons}>
-                    <Pressable onPress={() => setShowDatePicker(false)}>
-                      <Text style={nativePickerStyles.cancelText}>Cancelar</Text>
-                    </Pressable>
-                    <Pressable onPress={confirmDateIOS}>
-                      <Text style={nativePickerStyles.confirmText}>Aceptar</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : (
-                <DateTimePicker
-                  value={tempDate}
-                  mode="date"
-                  display="default"
-                  onChange={handleDateChange}
-                  minimumDate={tomorrow}
-                />
-              )
+            {showDatePicker && (
+              <CalendarioVisita
+                minima={manana}
+                seleccionada={form.fecha}
+                onSelect={fecha => {
+                  setCampo("fecha")(fecha);
+                  setShowDatePicker(false);
+                }}
+                onCancel={() => setShowDatePicker(false)}
+              />
             )}
 
             <View style={pickerFieldStyles.campo}>
@@ -356,24 +326,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 4,
   },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 4,
-  },
-  headerBtn: {
-    width: 36,
-    height: 36,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  headerBtnText: {
-    fontSize: 22,
-    color: "#1A1A1A",
-  },
-  headerSpacer: { flex: 1 },
   formWrapper: {
     flex: 1,
     paddingHorizontal: 24,
