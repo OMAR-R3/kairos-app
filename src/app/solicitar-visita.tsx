@@ -12,9 +12,11 @@ import {
   Text,
   View,
 } from "react-native";
+import CalendarioVisita from "../components/CalendarioVisita";
 import Campo from "../components/Campo";
 import FooterInstitucional from "../components/FooterInstitucional";
 import { Departamento, VisitasService } from "../services/VisitasService";
+import { fechaMexico, sumarDias } from "../utils/fechasVisita";
 import { VisitaErrors, VisitaForm, validateVisitaForm } from "../utils/validators";
 
 const bannerImg = require("../assets/images/banner.jpg");
@@ -32,13 +34,6 @@ const FORM_INICIAL: VisitaForm = {
   horaLlegada: "",
   motivo: "",
 };
-
-function formatDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 function formatDateDisplay(dateStr: string): string {
   if (!dateStr) return "";
@@ -61,7 +56,6 @@ export default function SolicitarVisitaScreen() {
   const [errorDepartamentos, setErrorDepartamentos] = useState<string | null>(null);
 
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [tempDate, setTempDate] = useState(new Date());
 
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [tempTime, setTempTime] = useState(new Date());
@@ -112,6 +106,13 @@ export default function SolicitarVisitaScreen() {
 
     setLoading(true);
     try {
+      const festivos = await obtenerFestivos(Number(form.fecha.slice(0, 4)));
+      const validacion = validateVisitaForm(form, festivos);
+      if (!validacion.valid) {
+        setErrors(validacion.errors);
+        return;
+      }
+
       const deptoId = Number(form.departamento);
       const { folio } = await VisitasService.agendarVisita({
         depto_id: deptoId,
@@ -141,8 +142,7 @@ export default function SolicitarVisitaScreen() {
       ? "Cargando departamentos…"
       : departamentos.length === 0 ? "No hay departamentos disponibles." : undefined;
 
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  const manana = sumarDias(fechaMexico(), 1);
 
   return (
     <View style={styles.root}>
