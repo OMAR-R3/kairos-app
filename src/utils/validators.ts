@@ -1,3 +1,5 @@
+import { esFechaCivil, esFinDeSemana, fechaMexico } from "./fechasVisita";
+
 /**
  * Validador de formulario de login para Kairos Visitas.
  * Función de lógica pura: no depende de React ni de llamadas a la API,
@@ -59,7 +61,7 @@ export type VisitaErrors = Partial<Record<keyof VisitaForm, string>>;
 const FECHA_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const HORA_REGEX = /^\d{2}:\d{2}$/;
 
-export function validateVisitaForm(form: VisitaForm) {
+export function validateVisitaForm(form: VisitaForm, festivos?: ReadonlySet<string>) {
   const errors: VisitaErrors = {};
 
   if (!form.departamento) errors.departamento = "Selecciona un departamento.";
@@ -68,16 +70,14 @@ export function validateVisitaForm(form: VisitaForm) {
     errors.fecha = "La fecha es obligatoria.";
   } else if (!FECHA_REGEX.test(form.fecha)) {
     errors.fecha = "Usa el formato AAAA-MM-DD para la fecha.";
-  } else {
-    const date = new Date(form.fecha + "T00:00:00");
-    if (isNaN(date.getTime())) {
-      errors.fecha = "Selecciona una fecha válida.";
-    } else if (date < new Date(new Date().toDateString())) {
-      errors.fecha = "Selecciona la fecha de hoy o una fecha posterior.";
-    } else {
-      const day = date.getDay();
-      if (day === 0 || day === 6) errors.fecha = "Solo se permiten días de lunes a viernes.";
-    }
+  } else if (!esFechaCivil(form.fecha)) {
+    errors.fecha = "Selecciona una fecha válida.";
+  } else if (form.fecha < fechaMexico()) {
+    errors.fecha = "Selecciona la fecha de hoy o una fecha posterior.";
+  } else if (esFinDeSemana(form.fecha)) {
+    errors.fecha = "Solo se permiten días de lunes a viernes.";
+  } else if (festivos?.has(form.fecha)) {
+    errors.fecha = "Selecciona una fecha que no sea festivo nacional.";
   }
 
   if (!form.horaLlegada) {
