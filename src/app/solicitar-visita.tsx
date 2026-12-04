@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from "react-native";
+import BotonVolver from "../components/BotonVolver";
 import CalendarioVisita from "../components/CalendarioVisita";
 import Campo from "../components/Campo";
 import FooterInstitucional from "../components/FooterInstitucional";
@@ -137,6 +138,7 @@ export default function SolicitarVisitaScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
+        <BotonVolver />
 
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}

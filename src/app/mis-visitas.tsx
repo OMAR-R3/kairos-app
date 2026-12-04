@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import type { Href } from "expo-router";
+import BotonVolver from "../components/BotonVolver";
 import FooterInstitucional from "../components/FooterInstitucional";
 import {
   Departamento,
@@ -145,6 +146,7 @@ export default function MisVisitasScreen() {
     <>
       <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
       <View style={styles.divider} />
+      <BotonVolver />
 
       <Text style={styles.title}>Mis visitas</Text>
       <Text style={styles.subtitle}>Historial y estado de tus solicitudes</Text>

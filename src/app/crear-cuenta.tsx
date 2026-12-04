@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from "react-native";
+import BotonVolver from "../components/BotonVolver";
 import Campo from "../components/Campo";
 import FooterInstitucional from "../components/FooterInstitucional";
 import { VisitasService } from "../services/VisitasService";
@@ -68,6 +69,7 @@ export default function CrearCuentaScreen() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollContent}>
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
+        <BotonVolver destino="/" />
 
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
