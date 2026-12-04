@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import BotonVolver from "../../components/BotonVolver";
 import FooterInstitucional from "../../components/FooterInstitucional";
 import {
   DetalleVisita,
@@ -63,6 +64,7 @@ export default function DetalleVisitaScreen() {
   const [visita, setVisita] = useState<DetalleVisita | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancelando, setCancelando] = useState(false);
 
   const cargarDetalle = useCallback(async () => {
     if (typeof id !== "string") {
@@ -103,10 +105,50 @@ export default function DetalleVisitaScreen() {
     return () => { activo = false; };
   }, [cargarDetalle]);
 
+  const confirmarCancelacion = () => {
+    Alert.alert(
+      "Cancelar visita",
+      "¿Estás seguro de que deseas cancelar esta visita? Esta acción no se puede deshacer.",
+      [
+        { text: "No", style: "cancel" },
+        {
+          text: "Sí, cancelar",
+          style: "destructive",
+          onPress: ejecutarCancelacion,
+        },
+      ],
+    );
+  };
+
+  const ejecutarCancelacion = async () => {
+    if (typeof id !== "string") return;
+    setCancelando(true);
+    try {
+      await VisitasService.cancelarVisita(id);
+      setVisita((prev) => prev ? { ...prev, estado: "cancelada" } : prev);
+      Alert.alert("Visita cancelada", "Tu visita ha sido cancelada exitosamente.");
+    } catch (err) {
+      if (err instanceof SesionExpiradaError) {
+        Alert.alert("Sesión expirada", err.message);
+        router.replace("/");
+        return;
+      }
+      Alert.alert(
+        "Error",
+        err instanceof Error
+          ? err.message
+          : "No se pudo cancelar la visita. Inténtalo de nuevo.",
+      );
+    } finally {
+      setCancelando(false);
+    }
+  };
+
   const renderBanner = () => (
     <>
       <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
       <View style={styles.divider} />
+      <BotonVolver destino="/mis-visitas" />
     </>
   );
 
@@ -173,6 +215,20 @@ export default function DetalleVisitaScreen() {
               pathname: "/codigo-qr", params: { id: String(visita.id) },
             })}>
               <Text style={styles.qrButtonText}>Ver codigo QR</Text>
+            </Pressable>
+          )}
+
+          {visita.estado === "pendiente" && (
+            <Pressable
+              style={[styles.cancelButton, cancelando && styles.cancelButtonDisabled]}
+              onPress={confirmarCancelacion}
+              disabled={cancelando}
+            >
+              {cancelando ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.cancelButtonText}>Cancelar visita</Text>
+              )}
             </Pressable>
           )}
         </View>
@@ -266,6 +322,21 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   qrButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 16,
+  },
+  cancelButton: {
+    backgroundColor: "#DC2626",
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    marginTop: 20,
+  },
+  cancelButtonDisabled: {
+    opacity: 0.6,
+  },
+  cancelButtonText: {
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 16,

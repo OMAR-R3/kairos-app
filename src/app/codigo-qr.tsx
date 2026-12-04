@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, AppState, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
+import BotonVolver from "../components/BotonVolver";
 import FooterInstitucional from "../components/FooterInstitucional";
 import { CodigoQR, ErrorConexion, esIdVisitaValido, SesionExpiradaError, VisitasService } from "../services/VisitasService";
 
@@ -156,6 +157,11 @@ export default function CodigoQrScreen() {
       >
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
+        <BotonVolver onPress={() => {
+          if (router.canGoBack()) router.back();
+          else if (esIdVisitaValido(id)) router.replace({ pathname: "/detalle-visita/[id]", params: { id } });
+          else router.replace("/mis-visitas");
+        }} />
 
         <View style={styles.content}>
           <Text style={styles.title}>Tu codigo de acceso</Text>

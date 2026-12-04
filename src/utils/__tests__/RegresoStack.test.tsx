@@ -1,9 +1,7 @@
 import React from "react";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
-import RootLayout from "../../app/_layout";
+import BotonVolver from "../../components/BotonVolver";
 
-let mockPantalla: string;
-let mockId: unknown;
 const mockRouter = {
   canGoBack: jest.fn(),
   back: jest.fn(),
@@ -11,90 +9,66 @@ const mockRouter = {
   replace: jest.fn(),
 };
 
-jest.mock("../../hooks/useNotificationNavigation", () => ({ __esModule: true, default: jest.fn() }));
-jest.mock("react-native-safe-area-context", () => ({ SafeAreaView: "SafeAreaView" }));
-jest.mock("expo-router", () => {
-  const react = jest.requireActual<typeof React>("react");
-  type MockOpciones = {
-    headerShown?: boolean;
-    header?: (props: { route: { name: string; params: { id: unknown } } }) => React.ReactNode;
-  };
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+}));
 
-  function Stack({ children, screenOptions }: { children: React.ReactNode; screenOptions: MockOpciones }) {
-    const pantalla = react.Children.toArray(children).find(
-      (hijo): hijo is React.ReactElement<{ name: string; options?: MockOpciones }> =>
-        react.isValidElement<{ name: string }>(hijo) && hijo.props.name === mockPantalla,
-    );
-    const opciones = { ...screenOptions, ...pantalla?.props.options };
-    return opciones.headerShown
-      ? opciones.header?.({ route: { name: mockPantalla, params: { id: mockId } } })
-      : null;
-  }
-  Stack.Screen = function Screen() { return null; };
+let tree: ReactTestRenderer;
+beforeEach(() => jest.clearAllMocks());
+afterEach(() => { act(() => tree.unmount()); });
 
-  return { Stack, useRouter: () => mockRouter };
-});
-
-let layout: ReactTestRenderer;
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockRouter.canGoBack.mockReturnValue(true);
-});
-afterEach(() => {
-  act(() => layout.unmount());
-});
-
-function montar(pantalla: string, id?: unknown) {
-  mockPantalla = pantalla;
-  mockId = id;
-  act(() => { layout = create(<RootLayout />); });
-  return layout.root.findAll(
+function montar(props: { onPress?: () => void; destino?: string } = {}) {
+  act(() => { tree = create(<BotonVolver {...props} />); });
+  return tree.root.findAll(
     ({ props }) => props.accessibilityLabel === "Volver" && typeof props.onPress === "function",
   );
 }
 
-it.each(["solicitar-visita", "detalle-visita/[id]", "codigo-qr", "mis-visitas", "crear-cuenta"])(
-  "muestra un botón accesible en %s y vuelve a la pantalla anterior",
-  pantalla => {
-    const botones = montar(pantalla, "123");
-    expect(botones).toHaveLength(1);
-    expect(botones[0].props).toMatchObject({ accessibilityRole: "button", accessibilityLabel: "Volver" });
-    act(() => botones[0].props.onPress());
-    expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(mockRouter.replace).not.toHaveBeenCalled();
-  },
-);
-
-it.each(["index", "inicio", "consultar-historial"])("oculta el botón del Stack en %s", pantalla => {
-  expect(montar(pantalla)).toHaveLength(0);
+it("muestra un botón accesible", () => {
+  mockRouter.canGoBack.mockReturnValue(true);
+  const botones = montar();
+  expect(botones).toHaveLength(1);
+  expect(botones[0].props).toMatchObject({ accessibilityRole: "button", accessibilityLabel: "Volver" });
 });
 
-it.each([
-  ["solicitar-visita", "/inicio"],
-  ["mis-visitas", "/inicio"],
-  ["detalle-visita/[id]", "/mis-visitas"],
-  ["codigo-qr", "/mis-visitas"],
-  ["crear-cuenta", "/"],
-])("usa un destino de respaldo desde %s sin historial", (pantalla, destino) => {
+it("vuelve a la pantalla anterior cuando hay historial", () => {
+  mockRouter.canGoBack.mockReturnValue(true);
+  const [boton] = montar();
+  act(() => boton.props.onPress());
+  expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+});
+
+it("navega a /inicio por defecto sin historial", () => {
   mockRouter.canGoBack.mockReturnValue(false);
-  const [boton] = montar(pantalla, ["123", "124"]);
+  const [boton] = montar();
   act(() => boton.props.onPress());
-  expect(mockRouter.replace).toHaveBeenCalledWith(destino);
+  expect(mockRouter.replace).toHaveBeenCalledWith("/inicio");
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
-it("vuelve al detalle de la misma visita desde un QR sin historial", () => {
+it("navega al destino personalizado sin historial", () => {
   mockRouter.canGoBack.mockReturnValue(false);
-  const [boton] = montar("codigo-qr", "123");
+  const [boton] = montar({ destino: "/mis-visitas" });
   act(() => boton.props.onPress());
-  expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/detalle-visita/[id]", params: { id: "123" } });
-  expect(mockRouter.back).not.toHaveBeenCalled();
+  expect(mockRouter.replace).toHaveBeenCalledWith("/mis-visitas");
 });
 
-it.each([true, false])("vuelve a Inicio desde confirmación con canGoBack=%s", hayHistorial => {
-  mockRouter.canGoBack.mockReturnValue(hayHistorial);
-  const [boton] = montar("confirmacion");
+it("usa onPress personalizado cuando se proporciona", () => {
+  const customPress = jest.fn();
+  mockRouter.canGoBack.mockReturnValue(true);
+  const [boton] = montar({ onPress: customPress });
   act(() => boton.props.onPress());
-  expect(mockRouter.dismissTo).toHaveBeenCalledWith("/inicio");
+  expect(customPress).toHaveBeenCalledTimes(1);
   expect(mockRouter.back).not.toHaveBeenCalled();
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+});
+
+it("onPress personalizado ignora canGoBack", () => {
+  const customPress = jest.fn();
+  mockRouter.canGoBack.mockReturnValue(false);
+  const [boton] = montar({ onPress: customPress });
+  act(() => boton.props.onPress());
+  expect(customPress).toHaveBeenCalledTimes(1);
+  expect(mockRouter.replace).not.toHaveBeenCalled();
 });

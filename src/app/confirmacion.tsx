@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import BotonVolver from "../components/BotonVolver";
 import FooterInstitucional from "../components/FooterInstitucional";
 
 const bannerImg = require("../assets/images/banner.jpg");
@@ -21,6 +22,7 @@ export default function ConfirmacionScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
         <View style={styles.divider} />
+        <BotonVolver onPress={() => router.dismissTo("/inicio")} />
 
         <View style={styles.container}>
           <Text style={styles.title}>Solicitud enviada</Text>
