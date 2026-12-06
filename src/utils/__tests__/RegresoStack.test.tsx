@@ -17,7 +17,7 @@ let tree: ReactTestRenderer;
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => { act(() => tree.unmount()); });
 
-function montar(props: { onPress?: () => void; destino?: string } = {}) {
+function montar(props: React.ComponentProps<typeof BotonVolver> = {}) {
   act(() => { tree = create(<BotonVolver {...props} />); });
   return tree.root.findAll(
     ({ props }) => props.accessibilityLabel === "Volver" && typeof props.onPress === "function",

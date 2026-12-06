@@ -1,8 +1,8 @@
-import { act, create, ReactTestRenderer } from "react-test-renderer";
 import { Text } from "react-native";
+import { act, create, ReactTestRenderer } from "react-test-renderer";
 import MisVisitasScreen from "../../app/mis-visitas";
-import { VisitasService } from "../../services/VisitasService";
 import type { Visita } from "../../services/VisitasService";
+import { VisitasService } from "../../services/VisitasService";
 
 function getAllText(renderer: ReactTestRenderer): string {
   return renderer.root.findAllByType(Text).map(t => {
@@ -14,7 +14,10 @@ function getAllText(renderer: ReactTestRenderer): string {
 }
 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (callback: () => void) => { jest.requireActual<typeof import("react")>("react").useEffect(callback, [callback]); },
+}));
 jest.mock("../../services/NotificacionesService", () => ({
   NotificacionesService: {},
 }));

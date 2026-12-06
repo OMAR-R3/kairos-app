@@ -1,9 +1,9 @@
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Pressable, StyleSheet, Text } from "react-native";
 
 type Props = {
   onPress?: () => void;
-  destino?: string;
+  destino?: Href;
 };
 
 export default function BotonVolver({ onPress, destino }: Props) {

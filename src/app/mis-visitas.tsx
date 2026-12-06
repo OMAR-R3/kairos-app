@@ -1,5 +1,6 @@
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import type { Href } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +12,6 @@ import {
   Text,
   View,
 } from "react-native";
-import type { Href } from "expo-router";
 import BotonVolver from "../components/BotonVolver";
 import FooterInstitucional from "../components/FooterInstitucional";
 import {
@@ -134,13 +134,11 @@ export default function MisVisitasScreen() {
     }
   }, [router]);
 
-  useEffect(() => {
-    let activo = true;
-    void Promise.resolve().then(() => {
-      if (activo) return cargarDatos();
-    });
-    return () => { activo = false; };
-  }, [cargarDatos]);
+  useFocusEffect(
+    useCallback(() => {
+      void cargarDatos();
+    }, [cargarDatos]),
+  );
 
   const renderHeader = () => (
     <>
