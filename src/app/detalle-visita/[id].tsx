@@ -3,18 +3,24 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import BotonVolver from "../../components/BotonVolver";
+import FooterInstitucional from "../../components/FooterInstitucional";
 import {
   DetalleVisita,
   SesionExpiradaError,
   VisitaNoEncontradaError,
   VisitasService,
 } from "../../services/VisitasService";
+
+const bannerImg = require("../../assets/images/banner.jpg");
 
 const ESTADO_CONFIG: Record<
   string,
@@ -58,6 +64,7 @@ export default function DetalleVisitaScreen() {
   const [visita, setVisita] = useState<DetalleVisita | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cancelando, setCancelando] = useState(false);
 
   const cargarDetalle = useCallback(async () => {
     if (typeof id !== "string") {
@@ -98,25 +105,76 @@ export default function DetalleVisitaScreen() {
     return () => { activo = false; };
   }, [cargarDetalle]);
 
+  const confirmarCancelacion = () => {
+    Alert.alert(
+      "Cancelar visita",
+      "¿Estás seguro de que deseas cancelar esta visita? Esta acción no se puede deshacer.",
+      [
+        { text: "No", style: "cancel" },
+        {
+          text: "Sí, cancelar",
+          style: "destructive",
+          onPress: ejecutarCancelacion,
+        },
+      ],
+    );
+  };
+
+  const ejecutarCancelacion = async () => {
+    if (typeof id !== "string") return;
+    setCancelando(true);
+    try {
+      await VisitasService.cancelarVisita(id);
+      setVisita((prev) => prev ? { ...prev, estado: "cancelada" } : prev);
+      Alert.alert("Visita cancelada", "Tu visita ha sido cancelada exitosamente.");
+    } catch (err) {
+      if (err instanceof SesionExpiradaError) {
+        Alert.alert("Sesión expirada", err.message);
+        router.replace("/");
+        return;
+      }
+      Alert.alert(
+        "Error",
+        err instanceof Error
+          ? err.message
+          : "No se pudo cancelar la visita. Inténtalo de nuevo.",
+      );
+    } finally {
+      setCancelando(false);
+    }
+  };
+
+  const renderBanner = () => (
+    <>
+      <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
+      <View style={styles.divider} />
+      <BotonVolver destino="/mis-visitas" />
+    </>
+  );
+
   if (cargando) {
     return (
-      <View style={styles.container}>
+      <View style={styles.root}>
+        {renderBanner()}
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#0D9488" />
+          <ActivityIndicator size="large" color="#00796B" />
         </View>
+        <FooterInstitucional />
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.container}>
+      <View style={styles.root}>
+        {renderBanner()}
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable style={styles.retryButton} onPress={cargarDetalle}>
             <Text style={styles.retryButtonText}>Reintentar</Text>
           </Pressable>
         </View>
+        <FooterInstitucional />
       </View>
     );
   }
@@ -126,67 +184,113 @@ export default function DetalleVisitaScreen() {
   const config = ESTADO_CONFIG[visita.estado] ?? ESTADO_DEFAULT;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.root}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Detalle de visita</Text>
+        {renderBanner()}
 
-        <View style={styles.badgeContainer}>
-          <View style={[styles.badge, { backgroundColor: config.bg }]}>
-            <Text style={[styles.badgeText, { color: config.text }]}>
-              {config.label}
-            </Text>
+        <View style={styles.content}>
+          <Text style={styles.title}>Detalle de visita</Text>
+
+          <View style={styles.badgeContainer}>
+            <View style={[styles.badge, { backgroundColor: config.bg }]}>
+              <Text style={[styles.badgeText, { color: config.text }]}>
+                {config.label}
+              </Text>
+            </View>
           </View>
+
+          <CampoInfo label="Persona a visitar" value={visita.departamento?.nombre ?? "Departamento sin especificar"} />
+          <CampoInfo label="Fecha" value={formatearFecha(visita.fecha)} />
+          <CampoInfo label="Hora" value={formatearHora(visita.hora_inicio)} />
+          <CampoInfo
+            label="Motivo"
+            value={visita.motivo || "Sin motivo especificado"}
+          />
+
+          {visita.estado === "aprobada" && (
+            <Pressable style={styles.qrButton} onPress={() => router.push({
+              pathname: "/codigo-qr", params: { id: String(visita.id) },
+            })}>
+              <Text style={styles.qrButtonText}>Ver codigo QR</Text>
+            </Pressable>
+          )}
+
+          {visita.estado === "pendiente" && (
+            <Pressable
+              style={[styles.cancelButton, cancelando && styles.cancelButtonDisabled]}
+              onPress={confirmarCancelacion}
+              disabled={cancelando}
+            >
+              {cancelando ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.cancelButtonText}>Cancelar visita</Text>
+              )}
+            </Pressable>
+          )}
         </View>
 
-        <View style={styles.separator} />
-
-        <CampoInfo label="Folio" value={visita.folio} />
-        <CampoInfo label="Departamento" value={visita.departamento?.nombre ?? "Departamento sin especificar"} />
-        <CampoInfo label="Fecha" value={formatearFecha(visita.fecha)} />
-        <CampoInfo label="Hora" value={formatearHora(visita.hora_inicio)} />
-        <CampoInfo
-          label="Motivo"
-          value={visita.motivo || "Sin motivo especificado"}
-        />
-        {visita.estado === "aprobada" && (
-          <Pressable style={styles.qrButton} onPress={() => router.push({
-            pathname: "/codigo-qr", params: { id: String(visita.id) },
-          })}>
-            <Text style={styles.qrButtonText}>Ver código QR</Text>
-          </Pressable>
-        )}
+        <View style={styles.footerSpacer} />
+        <FooterInstitucional />
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
     backgroundColor: "#FFFFFF",
   },
-  loadingContainer: {
-    flex: 1,
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
     justifyContent: "center",
     alignItems: "center",
   },
-  scroll: {
-    paddingTop: 80,
+  headerBtnText: {
+    fontSize: 22,
+    color: "#1A1A1A",
+  },
+  headerSpacer: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  content: {
     paddingHorizontal: 24,
-    paddingBottom: 32,
+    paddingTop: 16,
   },
   title: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "700",
-    color: "#111111",
+    color: "#00796B",
     textAlign: "center",
   },
   badgeContainer: {
     alignItems: "center",
-    marginTop: 16,
+    marginTop: 12,
+    marginBottom: 16,
   },
   badge: {
     paddingHorizontal: 20,
@@ -197,21 +301,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  separator: {
-    height: 1,
-    backgroundColor: "#E5E7EB",
-    marginTop: 24,
-    marginBottom: 8,
-  },
   campo: {
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#F3F4F6",
+    paddingVertical: 10,
   },
   campoLabel: {
     fontSize: 12,
     color: "#9CA3AF",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   campoValue: {
     fontSize: 16,
@@ -219,16 +315,36 @@ const styles = StyleSheet.create({
     color: "#1A1A1A",
   },
   qrButton: {
-    backgroundColor: "#171717",
-    paddingVertical: 16,
-    borderRadius: 12,
+    backgroundColor: "#00796B",
+    paddingVertical: 14,
+    borderRadius: 24,
     alignItems: "center",
-    marginTop: 24,
+    marginTop: 20,
   },
   qrButtonText: {
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 16,
+  },
+  cancelButton: {
+    backgroundColor: "#DC2626",
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    marginTop: 20,
+  },
+  cancelButtonDisabled: {
+    opacity: 0.6,
+  },
+  cancelButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+    fontSize: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
   errorContainer: {
     flex: 1,
@@ -246,11 +362,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 24,
-    backgroundColor: "#171717",
+    backgroundColor: "#00796B",
   },
   retryButtonText: {
     color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 15,
+  },
+  footerSpacer: {
+    flex: 1,
+    minHeight: 40,
   },
 });

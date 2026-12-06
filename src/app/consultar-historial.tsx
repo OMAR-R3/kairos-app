@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,12 +14,14 @@ import {
   View,
 } from "react-native";
 import Campo from "../components/Campo";
-import Screen from "../components/Screen";
+import FooterInstitucional from "../components/FooterInstitucional";
 import {
   LookupService,
   SesionLookupExpiradaError,
 } from "../services/LookupService";
 import type { Visita } from "../services/VisitasService";
+
+const bannerImg = require("../assets/images/banner.jpg");
 
 type Paso = "correo" | "codigo" | "historial";
 
@@ -109,6 +112,31 @@ function ListaVacia() {
   );
 }
 
+function Header({
+  title,
+  subtitle,
+  onBack,
+}: {
+  title: string;
+  subtitle: string;
+  onBack: () => void;
+}) {
+  return (
+    <>
+      <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
+      <View style={styles.divider} />
+      <View style={styles.headerRow}>
+        <Pressable onPress={onBack} style={styles.headerBtn}>
+          <Text style={styles.headerBtnText}>←</Text>
+        </Pressable>
+        <View style={styles.headerSpacer} />
+      </View>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
+    </>
+  );
+}
+
 export default function ConsultarHistorialScreen() {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>("correo");
@@ -124,7 +152,6 @@ export default function ConsultarHistorialScreen() {
     LookupService.limpiar();
   }, []);
 
-  // Temporizador de sesion (15 min)
   useEffect(() => {
     if (paso !== "historial") return;
     const tick = () => {
@@ -254,180 +281,271 @@ export default function ConsultarHistorialScreen() {
   // ── Paso 1: Correo ─────────────────────────────────────────────────
   if (paso === "correo") {
     return (
-      <Screen
-        title="Consultar historial"
-        subtitle="Ingresa tu correo para recibir un código de verificación"
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={{ flex: 1 }}
+      <View style={styles.root}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
         >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.scroll}
+          <Header
+            title="Consultar historial"
+            subtitle="Ingresa tu correo para recibir un código de verificación"
+            onBack={handleVolver}
+          />
+
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.formWrapper}
           >
-            <Campo
-              label="Correo electrónico"
-              value={correo}
-              onChangeText={(t) => {
-                setCorreo(t);
-                if (error) setError(null);
-              }}
-              keyboardType="email-address"
-              placeholder="tu@correo.com"
-            />
+            <View style={styles.formContainer}>
+              <Campo
+                label="Correo electrónico"
+                value={correo}
+                onChangeText={(t) => {
+                  setCorreo(t);
+                  if (error) setError(null);
+                }}
+                keyboardType="email-address"
+                placeholder="tu@correo.com"
+              />
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <Pressable
-              onPress={handleSolicitarCodigo}
-              disabled={loading}
-              style={[styles.button, loading && styles.buttonDisabled]}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>Enviar código</Text>
-              )}
-            </Pressable>
+              <Pressable
+                onPress={handleSolicitarCodigo}
+                disabled={loading}
+                style={[styles.button, loading && styles.buttonDisabled]}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.buttonText}>Enviar código</Text>
+                )}
+              </Pressable>
 
-            <Pressable onPress={handleVolver} style={styles.linkButton}>
-              <Text style={styles.linkText}>Volver al inicio</Text>
-            </Pressable>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Screen>
+              <Pressable onPress={handleVolver} style={styles.linkButton}>
+                <Text style={styles.linkText}>Volver al inicio</Text>
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+
+          <View style={styles.footerSpacer} />
+          <FooterInstitucional />
+        </ScrollView>
+      </View>
     );
   }
 
   // ── Paso 2: Código de verificación ──────────────────────────────────
   if (paso === "codigo") {
     return (
-      <Screen
-        title="Código de verificación"
-        subtitle={`Enviamos un código de 8 dígitos a ${correo}`}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={{ flex: 1 }}
+      <View style={styles.root}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
         >
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.scroll}
+          <Header
+            title="Código de verificación"
+            subtitle={`Enviamos un código de 8 dígitos a ${correo}`}
+            onBack={handleCambiarCorreo}
+          />
+
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.formWrapper}
           >
-            <Campo
-              label="Código de verificación"
-              value={codigo}
-              onChangeText={(t) => {
-                setCodigo(t.replace(/\D/g, ""));
-                if (error) setError(null);
-              }}
-              keyboardType="number-pad"
-              maxLength={8}
-              placeholder="12345678"
-            />
+            <View style={styles.formContainer}>
+              <Campo
+                label="Código de verificación"
+                value={codigo}
+                onChangeText={(t) => {
+                  setCodigo(t.replace(/\D/g, ""));
+                  if (error) setError(null);
+                }}
+                keyboardType="number-pad"
+                maxLength={8}
+                placeholder="12345678"
+              />
 
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-            <Pressable
-              onPress={handleVerificarCodigo}
-              disabled={loading}
-              style={[styles.button, loading && styles.buttonDisabled]}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>Verificar código</Text>
-              )}
-            </Pressable>
+              <Pressable
+                onPress={handleVerificarCodigo}
+                disabled={loading}
+                style={[styles.button, loading && styles.buttonDisabled]}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.buttonText}>Verificar código</Text>
+                )}
+              </Pressable>
 
-            <Pressable
-              onPress={handleReenviarCodigo}
-              disabled={reenviando || loading}
-              style={styles.linkButton}
-            >
-              {reenviando ? (
-                <ActivityIndicator size="small" color="#171717" />
-              ) : (
-                <Text style={styles.linkText}>Reenviar código</Text>
-              )}
-            </Pressable>
+              <Pressable
+                onPress={handleReenviarCodigo}
+                disabled={reenviando || loading}
+                style={styles.linkButton}
+              >
+                {reenviando ? (
+                  <ActivityIndicator size="small" color="#00796B" />
+                ) : (
+                  <Text style={styles.linkText}>Reenviar código</Text>
+                )}
+              </Pressable>
 
-            <Pressable
-              onPress={handleCambiarCorreo}
-              disabled={loading}
-              style={styles.linkButton}
-            >
-              <Text style={styles.linkTextSecondary}>Cambiar correo</Text>
-            </Pressable>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Screen>
+              <Pressable
+                onPress={handleCambiarCorreo}
+                disabled={loading}
+                style={styles.linkButton}
+              >
+                <Text style={styles.linkTextSecondary}>Cambiar correo</Text>
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+
+          <View style={styles.footerSpacer} />
+          <FooterInstitucional />
+        </ScrollView>
+      </View>
     );
   }
 
   // ── Paso 3: Historial ───────────────────────────────────────────────
   return (
-    <Screen title="Tu historial" subtitle={`Visitas de ${correo}`}>
-      <View
-        style={[
-          styles.timerBadge,
-          tiempoRestante < 60 && styles.timerBadgeUrgent,
-        ]}
-      >
-        <Text
-          style={[
-            styles.timerText,
-            tiempoRestante < 60 && styles.timerTextUrgent,
-          ]}
-        >
-          Tiempo restante de la sesión: {formatearTiempo(tiempoRestante)}
-        </Text>
-      </View>
-
+    <View style={styles.root}>
       <FlatList
         data={visitas}
         keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => <VisitaCard visita={item} />}
-        ListEmptyComponent={ListaVacia}
-        contentContainerStyle={
-          visitas.length === 0 ? styles.emptyList : styles.list
+        ListHeaderComponent={
+          <>
+            <Header
+              title="Tu historial"
+              subtitle={`Visitas de ${correo}`}
+              onBack={handleCerrarConsulta}
+            />
+            <View style={styles.timerWrapper}>
+              <View
+                style={[
+                  styles.timerBadge,
+                  tiempoRestante < 60 && styles.timerBadgeUrgent,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.timerText,
+                    tiempoRestante < 60 && styles.timerTextUrgent,
+                  ]}
+                >
+                  Tiempo restante: {formatearTiempo(tiempoRestante)}
+                </Text>
+              </View>
+            </View>
+          </>
         }
-        showsVerticalScrollIndicator={false}
-        style={{ flex: 1 }}
-      />
-
-      <Pressable
-        onPress={handleCerrarConsulta}
-        disabled={loading}
-        style={[styles.closeButton, loading && styles.buttonDisabled]}
-      >
-        {loading ? (
-          <ActivityIndicator color="#DC2626" />
-        ) : (
-          <Text style={styles.closeButtonText}>Cerrar consulta</Text>
+        renderItem={({ item }) => (
+          <View style={styles.cardWrapper}>
+            <VisitaCard visita={item} />
+          </View>
         )}
-      </Pressable>
-    </Screen>
+        ListEmptyComponent={ListaVacia}
+        ListFooterComponent={
+          <>
+            <View style={styles.closeWrapper}>
+              <Pressable
+                onPress={handleCerrarConsulta}
+                disabled={loading}
+                style={[styles.closeButton, loading && styles.buttonDisabled]}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#DC2626" />
+                ) : (
+                  <Text style={styles.closeButtonText}>Cerrar consulta</Text>
+                )}
+              </Pressable>
+            </View>
+            <View style={styles.footerSpacer} />
+            <FooterInstitucional />
+          </>
+        }
+        contentContainerStyle={visitas.length === 0 ? styles.emptyList : styles.list}
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { gap: 12, paddingBottom: 32 },
+  root: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerBtnText: {
+    fontSize: 22,
+    color: "#1A1A1A",
+  },
+  headerSpacer: { flex: 1 },
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#00796B",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: "#666666",
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  formWrapper: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  formContainer: {
+    gap: 14,
+  },
   button: {
     paddingVertical: 14,
-    borderRadius: 8,
+    borderRadius: 24,
     alignItems: "center",
-    backgroundColor: "#171717",
+    backgroundColor: "#00796B",
+    marginTop: 8,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
+  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 16 },
   linkButton: {
     alignItems: "center",
     paddingVertical: 8,
   },
   linkText: {
-    color: "#171717",
+    color: "#00796B",
     fontWeight: "600",
     fontSize: 14,
   },
@@ -441,9 +559,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: "center",
   },
-  // ── Timer ──
+  timerWrapper: {
+    alignItems: "center",
+    marginBottom: 12,
+  },
   timerBadge: {
-    alignSelf: "center",
     backgroundColor: "#FEF3C7",
     paddingHorizontal: 16,
     paddingVertical: 6,
@@ -460,13 +580,15 @@ const styles = StyleSheet.create({
   timerTextUrgent: {
     color: "#991B1B",
   },
-  // ── Cards ──
   list: {
-    gap: 12,
-    paddingBottom: 16,
+    paddingBottom: 0,
   },
   emptyList: {
-    flex: 1,
+    flexGrow: 1,
+  },
+  cardWrapper: {
+    paddingHorizontal: 24,
+    marginBottom: 12,
   },
   card: {
     backgroundColor: "#FFFFFF",
@@ -514,24 +636,31 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    paddingVertical: 40,
   },
   emptyText: {
     fontSize: 15,
     color: "#999999",
     textAlign: "center",
   },
-  // ── Close button ──
+  closeWrapper: {
+    paddingHorizontal: 24,
+    marginTop: 8,
+  },
   closeButton: {
     paddingVertical: 14,
-    borderRadius: 8,
+    borderRadius: 24,
     alignItems: "center",
     borderWidth: 1,
     borderColor: "#DC2626",
-    marginBottom: 16,
   },
   closeButtonText: {
     color: "#DC2626",
     fontWeight: "700",
     fontSize: 15,
+  },
+  footerSpacer: {
+    flex: 1,
+    minHeight: 40,
   },
 });

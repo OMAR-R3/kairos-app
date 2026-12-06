@@ -2,6 +2,7 @@
 // La app nunca habla directo con Supabase.
 
 import * as SecureStore from "expo-secure-store";
+import { esListaDeVisitas, HistorialCacheService } from "./HistorialCacheService";
 import { NotificacionesService } from "./NotificacionesService";
 import { QRCacheService, QRGuardado } from "./QRCacheService";
 
@@ -9,6 +10,7 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 const TOKEN_KEY = "kairos_visitante_token";
 let generacionSesion = 0;
 let cerrandoSesion = false;
+let _ultimaConsultaOffline = false;
 let registroPush: string | null = null;
 let colaPush: Promise<unknown> = Promise.resolve();
 
@@ -24,6 +26,7 @@ async function limpiarSesionLocal(): Promise<void> {
   const resultados = await Promise.allSettled([
     SecureStore.deleteItemAsync(TOKEN_KEY),
     QRCacheService.limpiar(),
+    HistorialCacheService.limpiar(),
   ]);
   if (resultados.some((r) => r.status === "rejected")) {
     throw new Error(
@@ -75,12 +78,12 @@ export type DatosVisita = {
 
 export type Visita = {
   id: number;
-  depto_id: number;
+  depto_id?: number; // /api/visits/me no lo manda; el departamento viene en `departamento`
   fecha: string;
   hora_inicio: string;
   motivo: string;
   estado: "pendiente" | "aprobada" | "rechazada" | "cancelada" | "finalizada";
-  departamento?: { id: number; nombre: string };
+  departamento?: { id: number; nombre: string } | null;
 };
 
 export class SesionExpiradaError extends Error {
@@ -124,29 +127,48 @@ export function esIdVisitaValido(id: unknown): id is string {
   );
 }
 
-// Revisa la fecha de expiración del JWT sin llamar al servidor.
-function tokenVigente(token: string): boolean {
+function leerPayload(token: string): Record<string, unknown> | null {
   try {
     const parte = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const relleno = parte + "=".repeat((4 - (parte.length % 4)) % 4);
-    const payload = JSON.parse(atob(relleno));
-    return !payload.exp || payload.exp * 1000 > Date.now();
+    return JSON.parse(atob(relleno));
   } catch {
-    return false;
+    return null;
   }
+}
+
+// Revisa la fecha de expiración del JWT sin llamar al servidor.
+function tokenVigente(token: string): boolean {
+  const payload = leerPayload(token);
+  return !!payload && (!payload.exp || Number(payload.exp) * 1000 > Date.now());
+}
+
+function identidadHistorial(token: string | null): { titular: string; venceEn: number } | null {
+  const payload = token ? leerPayload(token) : null;
+  // La caché exige un JWT vigente y un identificador del visitante. No guarda el JWT.
+  if (!payload || (typeof payload.exp !== "number" && typeof payload.exp !== "string")) return null;
+  const venceEn = Number(payload.exp) * 1000;
+  if (!Number.isFinite(venceEn) || venceEn <= Date.now()) return null;
+  const id = payload.visitante_id ?? payload.sub ?? payload.id;
+  if (typeof id === "string" && id.trim()) return { titular: id, venceEn };
+  if (typeof id === "number" && Number.isSafeInteger(id) && id > 0) {
+    return { titular: String(id), venceEn };
+  }
+  return null;
 }
 
 async function peticionAutenticada(
   ruta: string,
   opciones: {
-    method?: "GET" | "POST" | "DELETE";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
     conservarSesion?: boolean;
     signal?: AbortSignal;
+    token?: string | null;
   } = {},
 ): Promise<Response> {
   const generacion = generacionSesion;
-  const token = await SecureStore.getItemAsync(TOKEN_KEY);
+  const token = opciones.token !== undefined ? opciones.token : await SecureStore.getItemAsync(TOKEN_KEY);
 
   let res: Response;
   try {
@@ -269,7 +291,7 @@ export const VisitasService = {
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value) &&
       Number.isFinite(Date.parse(value)) &&
       new Date(value).toISOString() ===
-        value.replace(/Z$/, value.includes(".") ? "Z" : ".000Z");
+      value.replace(/Z$/, value.includes(".") ? "Z" : ".000Z");
     if (
       body?.success !== true ||
       !data ||
@@ -422,16 +444,50 @@ export const VisitasService = {
   },
 
   async obtenerMisVisitas(): Promise<Visita[]> {
-    const mensaje = "No se pudieron cargar las visitas. Inténtalo de nuevo.";
-    const res = await peticionAutenticada("/api/visits/me");
+    const generacion = generacionSesion;
+    const sesionActiva = () => generacion === generacionSesion && !cerrandoSesion;
+    const comprobarSesion = () => {
+      if (sesionActiva()) return;
+      const error = new Error("La sesión de la consulta cambió.");
+      error.name = "AbortError";
+      throw error;
+    };
+    const token = await SecureStore.getItemAsync(TOKEN_KEY);
+    comprobarSesion();
+    const identidad = identidadHistorial(token);
+    const puedeUsarCache = () => sesionActiva() && identidad !== null && identidad.venceEn > Date.now();
 
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      throw new Error(body?.error ?? mensaje);
+    let res: Response;
+    try {
+      res = await peticionAutenticada("/api/visits/me", { token });
+    } catch (error) {
+      if (!(error instanceof ErrorConexion) || !identidad || !puedeUsarCache()) throw error;
+      const guardadas = await HistorialCacheService.leer(identidad.titular, puedeUsarCache).catch(() => null);
+      comprobarSesion();
+      if (guardadas !== null && puedeUsarCache()) {
+        _ultimaConsultaOffline = true;
+        return guardadas;
+      }
+      throw error;
     }
 
-    const visitas = body?.data ?? body;
-    if (!Array.isArray(visitas)) throw new Error(mensaje);
+    const body = await res.json().catch(() => null);
+    comprobarSesion();
+    if (!res.ok) {
+      throw new Error(body?.error ?? "No se pudieron cargar las visitas. Inténtalo de nuevo.");
+    }
+
+    const visitas: unknown = body?.data ?? body;
+    if (body?.success === false || !esListaDeVisitas(visitas)) {
+      throw new Error("No se pudieron cargar las visitas. Inténtalo de nuevo.");
+    }
+
+    _ultimaConsultaOffline = false;
+
+    if (identidad) {
+      await HistorialCacheService.guardar(visitas, identidad.titular, puedeUsarCache).catch(() => undefined);
+    }
+    comprobarSesion();
     return visitas;
   },
 
@@ -448,7 +504,7 @@ export const VisitasService = {
       const body = await res.json().catch(() => ({}));
       throw new Error(
         body?.error ??
-          "No fue posible cargar los detalles de la visita. Inténtalo de nuevo.",
+        "No fue posible cargar los detalles de la visita. Inténtalo de nuevo.",
       );
     }
 
@@ -460,6 +516,39 @@ export const VisitasService = {
       );
     }
     return body.data;
+  },
+
+  async cancelarVisita(id: string): Promise<{ id: number; estado: "cancelada" }> {
+    if (!esIdVisitaValido(id))
+      throw new Error("El identificador de la visita no es válido.");
+
+    const res = await peticionAutenticada(
+      `/api/visits/me/${encodeURIComponent(id)}/cancel`,
+      { method: "PATCH" },
+    );
+
+    const body = await res.json().catch(() => null);
+    if (res.status === 404) throw new VisitaNoEncontradaError();
+    if (res.status === 429)
+      throw new Error("Demasiados intentos. Inténtalo más tarde.");
+    if (!res.ok) {
+      throw new Error(
+        typeof body?.error === "string"
+          ? body.error
+          : "No se pudo cancelar la visita. Inténtalo de nuevo.",
+      );
+    }
+
+    const data = body?.data;
+    if (
+      body?.success !== true ||
+      !data ||
+      data.id !== Number(id) ||
+      data.estado !== "cancelada"
+    ) {
+      throw new Error("No se pudo confirmar la cancelación. Revisa Mis visitas.");
+    }
+    return { id: data.id, estado: "cancelada" };
   },
 
   async logout(): Promise<void> {
@@ -494,6 +583,8 @@ export const VisitasService = {
       }
     });
   },
+
+  ultimaConsultaOffline: () => _ultimaConsultaOffline,
 
   generacionSesionPush: () => generacionSesion,
 
@@ -533,10 +624,7 @@ export const VisitasService = {
   async obtenerDatosSesion(): Promise<Record<string, unknown> | null> {
     try {
       const token = await SecureStore.getItemAsync(TOKEN_KEY);
-      if (!token) return null;
-      const parte = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      const relleno = parte + "=".repeat((4 - (parte.length % 4)) % 4);
-      return JSON.parse(atob(relleno));
+      return token ? leerPayload(token) : null;
     } catch {
       return null;
     }
