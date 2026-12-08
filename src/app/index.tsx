@@ -3,17 +3,17 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  View
+  View,
 } from "react-native";
 import Campo from "../components/Campo";
-import NavButton from "../components/NavButton";
-import Screen from "../components/Screen";
+import FooterInstitucional from "../components/FooterInstitucional";
 import { VisitasService } from "../services/VisitasService";
 import {
   LoginFormErrors,
@@ -21,12 +21,13 @@ import {
   validateLoginForm,
 } from "../utils/validators";
 
+const bannerImg = require("../assets/images/banner.jpg");
+
 const FORM_INICIAL: LoginFormValues = {
   email: "",
   password: "",
 };
 
-// Pantalla: Login (HU-01)
 export default function LoginScreen() {
   const router = useRouter();
   const [form, setForm] = useState<LoginFormValues>(FORM_INICIAL);
@@ -64,7 +65,10 @@ export default function LoginScreen() {
       });
       router.replace("/inicio");
     } catch (e) {
-      const mensaje = e instanceof Error ? e.message : "No se pudo iniciar sesión. Inténtalo de nuevo.";
+      const mensaje =
+        e instanceof Error
+          ? e.message
+          : "No se pudo iniciar sesión. Inténtalo de nuevo.";
       Alert.alert("No se pudo iniciar sesión", mensaje);
     } finally {
       setLoading(false);
@@ -80,63 +84,155 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen
-      title="Kairos Visitas"
-      subtitle="Inicia sesión con tu cuenta de la extranet de Kairos"
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ flex: 1 }}
+    <View style={styles.root}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-          <Campo
-            label="Correo"
-            value={form.email}
-            onChangeText={setCampo("email")}
-            error={errors.email}
-            keyboardType="email-address"
-          />
-          <Campo
-            label="Contraseña"
-            value={form.password}
-            onChangeText={setCampo("password")}
-            error={errors.password}
-            secure
-          />
+        <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
 
-          <Pressable
-            onPress={handleSubmit}
-            disabled={loading}
-            style={[styles.button, loading && styles.buttonDisabled]}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>Iniciar sesión</Text>
-            )}
-          </Pressable>
+        <View style={styles.divider} />
 
-          <NavButton label="Crear cuenta" href="/crear-cuenta" dark={false} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.formWrapper}
+        >
+          <View style={styles.formContainer}>
+            <Text style={styles.title}>Kairos Visitas</Text>
+            <Text style={styles.subtitle}>
+              Inicia sesion con tu cuenta del Extranet de Kairos
+            </Text>
 
-          <View style={styles.separador}>
-            <View style={styles.lineaSeparador} />
-            <Text style={styles.separadorTexto}>o</Text>
-            <View style={styles.lineaSeparador} />
+            <Campo
+              label="Correo"
+              value={form.email}
+              onChangeText={setCampo("email")}
+              error={errors.email}
+              keyboardType="email-address"
+              placeholder="correo@ejemplo.com"
+            />
+            <Campo
+              label="Contraseña"
+              value={form.password}
+              onChangeText={setCampo("password")}
+              error={errors.password}
+              secure
+              placeholder="********"
+            />
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={loading}
+              style={[styles.button, loading && styles.buttonDisabled]}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.buttonText}>Iniciar sesión</Text>
+              )}
+            </Pressable>
+
+            <Pressable style={styles.forgotWrapper}>
+              <Text style={styles.forgotText}>Olvidaste tu contraseña?</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push("/crear-cuenta")}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.secondaryButtonText}>Crear cuenta</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push("/consultar-historial")}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.secondaryButtonText}>
+                Consultar mi historial
+              </Text>
+            </Pressable>
           </View>
+        </KeyboardAvoidingView>
 
-          <NavButton label="Consultar mi historial" href="/consultar-historial" dark={false} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+        <View style={styles.footerSpacer} />
+        <FooterInstitucional />
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { gap: 12, paddingBottom: 32 },
-  button: { paddingVertical: 14, borderRadius: 8, alignItems: "center", backgroundColor: "#171717" },
+  root: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  formWrapper: {
+    flex: 1,
+    paddingHorizontal: 24,
+  },
+  formContainer: {
+    marginTop: 40,
+    gap: 14,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#00796B",
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: "#666666",
+    textAlign: "left",
+    marginBottom: 8,
+  },
+  button: {
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    backgroundColor: "#00796B",
+    marginTop: 8,
+  },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
-  separador: { flexDirection: "row", alignItems: "center", marginVertical: 4 },
-  lineaSeparador: { flex: 1, height: 1, backgroundColor: "#E5E7EB" },
-  separadorTexto: { marginHorizontal: 12, fontSize: 13, color: "#9CA3AF" },
+  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 16 },
+  forgotWrapper: {
+    alignItems: "center",
+    marginTop: 4,
+  },
+  forgotText: {
+    fontSize: 13,
+    color: "#666666",
+  },
+  secondaryButton: {
+    paddingVertical: 14,
+    borderRadius: 24,
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#00796B",
+    backgroundColor: "transparent",
+  },
+  secondaryButtonText: {
+    color: "#00796B",
+    fontWeight: "700",
+    fontSize: 16,
+  },
+  footerSpacer: {
+    flex: 1,
+    minHeight: 40,
+  },
 });

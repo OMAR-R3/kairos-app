@@ -1,16 +1,19 @@
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import type { Href } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import type { Href } from "expo-router";
-import Screen from "../components/Screen";
+import BotonVolver from "../components/BotonVolver";
+import FooterInstitucional from "../components/FooterInstitucional";
 import {
   Departamento,
   ErrorConexion,
@@ -18,6 +21,8 @@ import {
   Visita,
   VisitasService,
 } from "../services/VisitasService";
+
+const bannerImg = require("../assets/images/banner.jpg");
 
 const ESTADO_CONFIG: Record<
   string,
@@ -96,7 +101,7 @@ export default function MisVisitasScreen() {
   const [error, setError] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
 
-  const cargarDatos = useCallback(async () =>{
+  const cargarDatos = useCallback(async () => {
     setCargando(true);
     setError(null);
     setOffline(false);
@@ -127,75 +132,140 @@ export default function MisVisitasScreen() {
     } finally {
       setCargando(false);
     }
-  },[router]);
+  }, [router]);
 
-  useEffect(() => {
-  let activo = true;
+  useFocusEffect(
+    useCallback(() => {
+      void cargarDatos();
+    }, [cargarDatos]),
+  );
 
-  void Promise.resolve().then(() => {
-    if (activo) {
-      return cargarDatos();
-    }
-  });
+  const renderHeader = () => (
+    <>
+      <Image source={bannerImg} style={styles.banner} resizeMode="contain" />
+      <View style={styles.divider} />
+      <BotonVolver />
 
-  return () => {
-    activo = false;
-  };
-}, [cargarDatos]);
+      <Text style={styles.title}>Mis visitas</Text>
+      <Text style={styles.subtitle}>Historial y estado de tus solicitudes</Text>
+
+      {offline ? <AvisoOffline /> : null}
+    </>
+  );
 
   if (cargando) {
     return (
-      <Screen title="Mis visitas" subtitle="Historial y estado de tus solicitudes">
+      <View style={styles.root}>
+        {renderHeader()}
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#171717" />
+          <ActivityIndicator size="large" color="#00796B" />
         </View>
-      </Screen>
+        <FooterInstitucional />
+      </View>
     );
   }
 
   if (error) {
     return (
-      <Screen title="Mis visitas" subtitle="Historial y estado de tus solicitudes">
+      <View style={styles.root}>
+        {renderHeader()}
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable style={styles.retryButton} onPress={cargarDatos}>
             <Text style={styles.retryButtonText}>Reintentar</Text>
           </Pressable>
         </View>
-      </Screen>
+        <FooterInstitucional />
+      </View>
     );
   }
 
   return (
-    <Screen title="Mis visitas" subtitle="Historial y estado de tus solicitudes">
-      {offline ? <AvisoOffline /> : null}
+    <View style={styles.root}>
       <FlatList
         data={visitas}
         keyExtractor={(item) => String(item.id)}
+        ListHeaderComponent={renderHeader}
         renderItem={({ item }) => (
-          <VisitaCard
-            visita={item}
-            departamento={getNombreDepto(item, deptos)}
-            onPress={() =>
-              router.push(`/detalle-visita/${item.id}` as Href)
-            }
-          />
+          <View style={styles.cardWrapper}>
+            <VisitaCard
+              visita={item}
+              departamento={getNombreDepto(item, deptos)}
+              onPress={() => router.push(`/detalle-visita/${item.id}` as Href)}
+            />
+          </View>
         )}
         ListEmptyComponent={ListaVacia}
+        ListFooterComponent={
+          <>
+            <View style={styles.footerSpacer} />
+            <FooterInstitucional />
+          </>
+        }
         contentContainerStyle={visitas.length === 0 ? styles.emptyList : styles.list}
         showsVerticalScrollIndicator={false}
       />
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  banner: {
+    width: "100%",
+    height: 60,
+    marginTop: Platform.OS === "ios" ? 50 : 30,
+  },
+  divider: {
+    height: 2,
+    backgroundColor: "#00796B",
+    marginHorizontal: 16,
+    marginTop: 4,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  headerBtn: {
+    width: 36,
+    height: 36,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  headerBtnText: {
+    fontSize: 22,
+    color: "#1A1A1A",
+  },
+  headerSpacer: { flex: 1 },
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#00796B",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: "#666666",
+    textAlign: "center",
+    marginTop: 4,
+    marginBottom: 16,
+  },
   list: {
-    gap: 12,
-    paddingBottom: 32,
+    paddingBottom: 0,
   },
   emptyList: {
-    flex: 1,
+    flexGrow: 1,
+  },
+  cardWrapper: {
+    paddingHorizontal: 24,
+    marginBottom: 12,
   },
   card: {
     backgroundColor: "#FFFFFF",
@@ -248,6 +318,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    paddingVertical: 40,
   },
   emptyText: {
     fontSize: 15,
@@ -268,7 +339,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 24,
-    backgroundColor: "#171717",
+    backgroundColor: "#00796B",
   },
   retryButtonText: {
     color: "#FFFFFF",
@@ -280,6 +351,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 10,
     paddingHorizontal: 14,
+    marginHorizontal: 24,
     marginBottom: 12,
     flexDirection: "row",
     alignItems: "center",
@@ -288,5 +360,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#92400E",
+  },
+  footerSpacer: {
+    minHeight: 40,
   },
 });
