@@ -2,51 +2,132 @@
 
 Extensión móvil del sistema Kairos: permite a visitantes recurrentes de la Universidad Tecnológica de San Juan del Río registrar una visita y acceder a un código QR sin repetir el flujo completo de registro de la extranet web.
 
-App nativa construida con [Expo](https://expo.dev) y React Native, creada originalmente con [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App nativa para Android construida con [Expo](https://expo.dev) (SDK 57) y React Native, con enrutamiento por archivos ([Expo Router](https://docs.expo.dev/router/introduction)).
 
 ![CI](https://github.com/OMAR-R3/kairos-app/actions/workflows/ci.yml/badge.svg)
 
-## Documentación del proyecto
+## Contenido
 
-- Plan DevOps del Proyecto Móvil (entregado aparte, fuera del repositorio)
-- Documento técnico: CI y estrategia de despliegue (entregado aparte, fuera del repositorio)
-- [Guía de contribución](CONTRIBUTING.md)
-- Board del proyecto: gestionado en ClickUp (Sprint 0 y backlog)
+- [Requisitos](#requisitos)
+- [Instalar y ejecutar](#instalar-y-ejecutar)
+- [Manual breve de uso](#manual-breve-de-uso)
+- [Pruebas y resultados](#pruebas-y-resultados)
+- [Build de entrega (APK)](#build-de-entrega-apk)
+- [Build de desarrollo (development build)](#build-de-desarrollo-development-build)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Documentación y flujo de trabajo](#documentación-y-flujo-de-trabajo)
 
-## Evidencias de configuración
+## Requisitos
 
-- [Regla de protección de la rama main](docs/evidencias/Regla%20de%20protecci%C3%B3n%20de%20main%20activa%20y%20completa.jpg)
-- [Checks de CI en verde](docs/evidencias/Checks%20de%20CI%20en%20verde.jpg)
-- [Estado de un Pull Request real](docs/evidencias/Estado%20de%20un%20Pull%20Request%20real.jpg)
+- [Node.js](https://nodejs.org) LTS (se recomienda la 22) y npm.
+- Un celular Android (la app se probó en un dispositivo físico).
+- Para generar builds: una cuenta de Expo con acceso al proyecto `kairos-visitas` del equipo `r3mat3rs-team`.
+- La URL de la API del backend de Kairos (ver el paso 3 de la instalación).
 
-## Flujo de trabajo
+## Instalar y ejecutar
 
-El proyecto sigue Gitflow simplificado (`main`, `develop`, `feature/*`, `hotfix/*`). Ver [CONTRIBUTING.md](CONTRIBUTING.md) para el detalle de ramas, convención de commits y versionado.
+Hay dos formas de tener la app en el celular:
 
-La rama `main` está protegida: todo cambio requiere Pull Request, al menos 1 aprobación, y que el pipeline de CI (lint + pruebas unitarias) pase en verde.
+**A. Solo usarla o probarla (sin programar).** Instalar el APK de entrega que genera EAS. Se explica en [Build de entrega (APK)](#build-de-entrega-apk); no hace falta Metro ni `.env`.
 
-## Get started
+**B. Desarrollar.** La app **no corre en Expo Go** (usa módulos nativos y notificaciones push), así que se necesita el development build instalado en el celular:
 
-1. Install dependencies for the proyect
+1. Clonar el repositorio e instalar dependencias con la versión bloqueada:
 
    ```bash
-   npm install
+   git clone https://github.com/OMAR-R3/kairos-app.git
+   cd kairos-app
+   npm ci
    ```
 
-2. Start the app
+2. Instalar en el celular el development build (ver [Generar el build](#generar-el-build-android)). Solo se hace una vez, o cuando cambia la parte nativa.
+3. Crear el archivo de entorno a partir del ejemplo y revisar la URL de la API:
 
    ```bash
-   npx expo start
+   cp .env.example .env
    ```
 
-In the output, you'll find options to open the app in a
+   Windows (PowerShell): `Copy-Item .env.example .env`. El archivo contiene una sola variable:
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+   ```
+   EXPO_PUBLIC_API_URL=https://kairos-api.duckdns.org
+   ```
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+   El archivo `.env` no se sube al repositorio (está en `.gitignore`).
+
+4. Iniciar Metro en modo *dev client* (no usar las opciones `w` ni `s`, que abren web y Expo Go):
+
+   ```bash
+   npx expo start --dev-client
+   ```
+
+5. Abrir la app instalada en el celular y escanear el código QR de la terminal. El celular y la computadora deben estar en la misma red. Si cambias el `.env`, reinicia con `npx expo start --dev-client -c`.
+
+## Manual breve de uso
+
+Resumen del flujo principal. El detalle de cada pantalla está en el [manual de uso](docs/manual-de-uso.md).
+
+1. **Iniciar sesión** con el correo y la contraseña de la extranet de Kairos, o **Crear cuenta** si todavía no se tiene una.
+2. En el inicio, elegir **Solicitar visita**: se escoge el departamento, la fecha (lunes a viernes), la hora y el motivo. La solicitud queda *pendiente de aprobación* y se muestra su folio.
+3. En **Mis visitas** se consulta el historial y el estado de cada solicitud; al tocar una visita se ve su detalle y, si está aprobada, su **código QR** de acceso.
+4. Cuando una visita se aprueba, la app avisa con una **notificación**.
+5. Sin conexión, **Mis visitas** muestra la última actualización guardada con el aviso "Sin conexión", y el último QR consultado se puede volver a ver.
+6. Sin iniciar sesión, **Consultar mi historial** permite ver las visitas de un correo con un código de verificación de 8 dígitos que llega por correo.
+
+## Pruebas y resultados
+
+Pruebas unitarias (Jest) y linter:
+
+```bash
+npm test
+```
+
+```bash
+npx expo lint
+```
+
+Ambos comandos corren automáticamente en el pipeline de CI en cada Pull Request hacia `main`.
+
+Las pruebas integrales (CP-01 a CP-05) se ejecutaron en un celular Android físico con el APK de entrega. Los resultados, las fallas encontradas y su corrección están en [docs/resultados-de-pruebas.md](docs/resultados-de-pruebas.md).
+
+## Build de entrega (APK)
+
+El build de entrega es un APK instalable en cualquier Android, generado con EAS con el perfil `preview` de `eas.json` (distribución interna).
+
+1. Instalar dependencias con la versión bloqueada y entrar a Expo con una cuenta del equipo:
+
+   ```bash
+   npm ci
+   npx eas-cli login
+   ```
+
+2. Verificar que el ambiente `preview` de EAS tenga la variable de la API. **Es indispensable**: el `.env` local no se sube a EAS, y sin esta variable la app queda sin URL del backend y el login muestra "No se pudo conectar".
+
+   ```bash
+   npx eas-cli env:list --environment preview
+   ```
+
+   Si no aparece `EXPO_PUBLIC_API_URL`, crearla (o hacerlo desde la web de Expo, en Environment variables):
+
+   ```bash
+   npx eas-cli env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://kairos-api.duckdns.org --visibility plaintext
+   ```
+
+3. Generar el build desde la rama `develop` actualizada:
+
+   ```bash
+   git checkout develop
+   git pull
+   npx eas-cli build --platform android --profile preview
+   ```
+
+   Cuando pregunte si se instala en un emulador, responder `n`.
+
+4. Al terminar, EAS entrega un enlace y un QR. Abrir el enlace en el celular, descargar el APK e instalarlo (si Android lo bloquea, permitir la instalación desde ese navegador).
+
+Las variables `EXPO_PUBLIC_*` se incrustan al compilar: si cambia la URL de la API hay que generar un APK nuevo.
+
+Último build de entrega: versión 1.0.0, perfil `preview`, commit `[hash]`, [enlace del build de EAS].
 
 ## Build de desarrollo (development build)
 
@@ -92,38 +173,37 @@ Solo cuando cambia la parte nativa de la app:
 
 Después de regenerarlo hay que instalar el APK nuevo. Si se cambian dependencias, `package.json` y `package-lock.json` se suben juntos en el mismo commit, porque EAS instala con `npm ci` y falla si no están sincronizados.
 
-## Pruebas y linter
+## Estructura del proyecto
 
-```bash
-npm test
+```
+src/
+  app/          Pantallas (Expo Router): inicio de sesión, inicio, solicitar visita,
+                mis visitas, detalle de visita, código QR, consultar historial
+  services/     Acceso a la API y almacenamiento seguro (VisitasService, LookupService,
+                HistorialCacheService, NotificacionesService)
+  components/   Componentes compartidos
+  hooks/        Hooks de la app (por ejemplo, navegación desde notificaciones)
+  utils/        Validadores y pruebas (src/utils/__tests__)
+docs/           Manual, arquitectura, APIs de terceros, datos, permisos, errores, pruebas y evidencias
+eas.json        Perfiles de build de EAS (development, preview, production)
 ```
 
-```bash
-npx expo lint
-```
+## Documentación y flujo de trabajo
 
-Ambos comandos corren automáticamente en el pipeline de CI en cada Pull Request hacia `main`.
+- [Manual de uso](docs/manual-de-uso.md)
+- [Resultados de las pruebas](docs/resultados-de-pruebas.md)
+- [Arquitectura y patrones de diseño](docs/arquitectura.md)
+- [APIs y servicios de terceros](docs/api-de-terceros.md)
+- [Protección de datos](docs/proteccion-de-datos.md)
+- [Permisos de la aplicación](docs/permisos.md)
+- [Manejo de errores](docs/manejo-de-errores.md)
+- [Guía de contribución](CONTRIBUTING.md)
+- Plan DevOps del Proyecto Móvil y documento técnico de CI y despliegue (entregados aparte, fuera del repositorio)
+- Board del proyecto: gestionado en ClickUp
 
-## Get a fresh project
+Evidencias de configuración:
 
-When you're ready, run:
+- [Checks de CI en verde](docs/evidencias/Checks%20de%20CI%20en%20verde.jpg)
+- [Estado de un Pull Request real](docs/evidencias/Estado%20de%20un%20Pull%20Request%20real.jpg)
 
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+El proyecto sigue Gitflow simplificado (`main`, `develop`, `feature/*`, `hotfix/*`). Ver [CONTRIBUTING.md](CONTRIBUTING.md) para el detalle de ramas, convención de commits y versionado. La rama `main` está protegida: todo cambio requiere Pull Request, al menos 1 aprobación, y que el pipeline de CI (lint + pruebas unitarias) pase en verde.
