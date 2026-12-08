@@ -184,7 +184,7 @@ src/
   components/   Componentes compartidos
   hooks/        Hooks de la app (por ejemplo, navegación desde notificaciones)
   utils/        Validadores y pruebas (src/utils/__tests__)
-docs/           Manual de uso, resultados de pruebas y evidencias
+docs/           Manual, arquitectura, APIs de terceros, datos, permisos, errores, pruebas y evidencias
 eas.json        Perfiles de build de EAS (development, preview, production)
 ```
 
@@ -192,6 +192,11 @@ eas.json        Perfiles de build de EAS (development, preview, production)
 
 - [Manual de uso](docs/manual-de-uso.md)
 - [Resultados de las pruebas](docs/resultados-de-pruebas.md)
+- [Arquitectura y patrones de diseño](docs/arquitectura.md)
+- [APIs y servicios de terceros](docs/api-de-terceros.md)
+- [Protección de datos](docs/proteccion-de-datos.md)
+- [Permisos de la aplicación](docs/permisos.md)
+- [Manejo de errores](docs/manejo-de-errores.md)
 - [Guía de contribución](CONTRIBUTING.md)
 - Plan DevOps del Proyecto Móvil y documento técnico de CI y despliegue (entregados aparte, fuera del repositorio)
 - Board del proyecto: gestionado en ClickUp
